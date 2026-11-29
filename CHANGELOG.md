@@ -6,6 +6,60 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.0.0-alpha.14] - 2026-11-29
+
+The dependency map now shows dependency structure. Severity keeps its colour, the
+zoom and the filters keep their meaning, and the ring that ordered packages by their
+position in the report is gone. One principal review found the layout's cost, and
+that is repaired here too.
+
+### Added
+
+- A radial tree for each connected group of packages, rooted at the group's most
+  connected package. Hop distance sets the ring, and each subtree owns a contiguous
+  arc sized by its leaf count, so an edge stays inside its own wedge.
+- Relationships drawn at rest as one-pixel hairlines, in the dimmed colour already
+  stated for both themes. Selecting a package hides them and the directed overlay
+  takes over, because direction is what that state is for.
+- Packages with no reported relationship sit in their own grid below the network.
+  They are shown rather than dropped, because leaving them out would overstate what
+  the report contains.
+- A layout report that names any group still crowded when the collision budget runs
+  out, so a map that cannot keep its marks apart says so instead of drawing two
+  touching dots.
+
+### Changed
+
+- The graph's resting state shows topology. Previously all 78 relationships were
+  hidden until a package was selected, so the view claimed to map dependencies while
+  showing only a colour histogram arranged in a circle.
+- Node ordering is decided by package id, never by the order a payload lists them in.
+  The same report draws the same map on any machine and in any locale.
+- Selecting a package refreshes the existing renderer instead of rebuilding it. The
+  camera, the zoom, and the WebGL context stay where the reader left them.
+
+### Fixed
+
+- Hovering a package reset the camera. The selection flag sat in the renderer's option
+  identity, so every hover rebuilt the instance. Found in a browser, not by a test.
+- The collision pass resolved overlaps by checking every pair on every pass, which
+  held the main thread for about three seconds on a 1,000-package report. It now uses
+  a grid of the required spacing and stops when a pass moves nothing: 7 ms at the same
+  size, with the 26-unit minimum between marks unchanged.
+- The unrelated-package grid drew above the network, because the renderer treats
+  positive y as up. The layout negates y once at the end.
+- Subtree weights were sorted before they were computed, so the heaviest subtree did
+  not actually take the first arc.
+
+### Known
+
+- Two labels around one dense hub can overlap. The renderer draws label text without a
+  collision pass, so any hub with two children closer than a label width shows it.
+- The map has been read by no first-time viewer, and no report from a real project has
+  exercised it. Density beyond 92 packages is measured, not seen.
+- The payload version does not change. This release is presentation only; a payload
+  this build accepts, the previous build accepts too.
+
 ## [v1.0.0-alpha.13] - 2026-11-27
 
 Honest triage: every number on the page counts the population it names, every
