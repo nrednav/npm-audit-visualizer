@@ -434,7 +434,7 @@ describe("Visualizer", () => {
     expect(occurrences).toBe(2);
   });
 
-  it("reserves the digits of a chip's number, not the whole phrase", () => {
+  it("reserves the whole parenthesized count in one box", () => {
     renderVisualizer();
 
     const counts = document.querySelectorAll("[data-chip-count]");
@@ -442,10 +442,14 @@ describe("Visualizer", () => {
     expect(counts.length).toBeGreaterThan(0);
 
     for (const count of counts) {
-      // The reserved box must hold digits only. Parentheses in the box would
-      // make the reservation one character short at the first two-digit count.
-      expect(count.textContent).toMatch(/^\d+$/);
-      expect(count.className).toContain("min-w-[2ch]");
+      // Bracket and digit share one box, so no gap opens inside "(2)" and the
+      // reservation still covers a two-digit count without moving the chip.
+      expect(count.textContent).toMatch(/^\(\d+\)$/);
+      expect(count.className).toContain("min-w-[3.1ch]");
+      // Left alignment keeps "(" against the digit and moves the reserved
+      // space to the end, where it cannot open a gap inside the brackets.
+      expect(count.className).toContain("text-left");
+      expect(count.className).not.toContain("text-right");
     }
   });
 
