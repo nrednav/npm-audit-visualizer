@@ -45,42 +45,55 @@ export const FilterChoiceChips = <T extends string>(
   const { label, options, active, counts, onChoose } = props;
 
   return (
-    <fieldset className="m-0 flex flex-wrap items-center gap-2 border-0 p-0">
+    <fieldset className="m-0 border-0 p-0" data-filter-axis={label}>
       <legend className="sr-only">{label}</legend>
-      {options.map((option) => {
-        const pressed = active === option.id;
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        {/* The legend names the group for assistive technology. This visible
+            twin gives sighted readers the same boundary without exposing two
+            copies of the label to the accessibility tree. */}
+        <span
+          aria-hidden="true"
+          className="eyebrow shrink-0 text-ink-muted sm:w-40"
+        >
+          {label}
+        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {options.map((option) => {
+            const pressed = active === option.id;
 
-        return (
-          <button
-            key={option.id}
-            type="button"
-            aria-pressed={pressed}
-            onClick={() => onChoose(option.id)}
-            className={clsx(
-              "inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors",
-              pressed
-                ? "border-teal/30 bg-teal-soft text-teal"
-                : "border-line bg-surface text-ink-muted hover:border-ink/25 hover:text-ink",
-            )}
-          >
-            {option.label}
-            {/* The parentheses are static and the digits sit in a reserved
-                box, so a number crossing ten cannot change the chip's width and
-                re-wrap the row. Reserving the whole `(N)` would need a box for
-                every digit the count can reach; reserving the digits needs two. */}
-            <span className={clsx("text-xs", !pressed && "text-ink-muted")}>
-              {"("}
-              <span
-                data-chip-count=""
-                className="num inline-block min-w-[2ch] text-right"
+            return (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={pressed}
+                onClick={() => onChoose(option.id)}
+                className={clsx(
+                  "inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-base font-medium transition-colors",
+                  pressed
+                    ? "border-teal/30 bg-teal-soft text-teal"
+                    : "border-line bg-surface text-ink-muted hover:border-ink/25 hover:text-ink",
+                )}
               >
-                {counts[option.id]}
-              </span>
-              {")"}
-            </span>
-          </button>
-        );
-      })}
+                {option.label}
+                {/* The parentheses are static and the digits sit in a reserved
+                    box, so a number crossing ten cannot change the chip's width and
+                    re-wrap the row. Reserving the whole `(N)` would need a box for
+                    every digit the count can reach; reserving the digits needs two. */}
+                <span className={clsx("text-xs", !pressed && "text-ink-muted")}>
+                  {"("}
+                  <span
+                    data-chip-count=""
+                    className="num inline-block min-w-[2ch] text-right"
+                  >
+                    {counts[option.id]}
+                  </span>
+                  {")"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </fieldset>
   );
 };

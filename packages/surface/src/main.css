@@ -233,6 +233,21 @@
   }
 }
 
+@layer utilities {
+  /* Layout-debugging outlines. Apply temporarily from the component or Chrome. */
+  .debug-r {
+    @apply outline outline-1 outline-red-400;
+  }
+
+  .debug-g {
+    @apply outline outline-1 outline-green-400;
+  }
+
+  .debug-b {
+    @apply outline outline-1 outline-blue-400;
+  }
+}
+
 @keyframes evidence-in {
   from {
     opacity: 0;

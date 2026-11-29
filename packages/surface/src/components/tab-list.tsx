@@ -67,7 +67,7 @@ export const TabList = (props: TabListProps) => {
             onClick={() => onTabSelected(tabIndex)}
             onKeyDown={handleKeyDown}
             className={clsx(
-              "inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition-colors",
+              "inline-flex items-center gap-2 rounded-full px-3 py-2 text-base font-medium transition-colors",
               isSelected
                 ? "bg-surface text-ink shadow-[0_1px_2px_rgba(23,33,27,0.08)]"
                 : "text-ink-muted hover:text-ink",

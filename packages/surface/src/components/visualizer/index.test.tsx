@@ -187,6 +187,19 @@ describe("Visualizer", () => {
       expect(chipNumber(/^no fix reported/i)).toBe(1);
     });
 
+    it("shows the name of each filter axis beside its choices", () => {
+      renderWith();
+
+      for (const label of ["Reported change", "Dependency position"]) {
+        const group = screen.getByRole("group", { name: label });
+        const visibleLabel = group.querySelector('span[aria-hidden="true"]');
+
+        expect(group).toBeVisible();
+        expect(visibleLabel?.textContent).toBe(label);
+        expect(visibleLabel).toBeVisible();
+      }
+    });
+
     it("shows exactly the findings the choice names", async () => {
       const user = userEvent.setup();
       renderWith();
@@ -376,7 +389,7 @@ describe("Visualizer", () => {
     // The row count is the invariant, not a literal: a caption may join the bar,
     // but no filter may add or remove a row.
     const rows = bar().children.length;
-    expect(rows).toBeGreaterThanOrEqual(3);
+    expect(rows).toBeGreaterThanOrEqual(2);
     expect(slot().className).toContain("min-w-");
     expect(buttonsInSlot()).toBe(0);
 

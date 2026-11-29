@@ -34,7 +34,7 @@ const AuditBriefing = (props: AuditBriefingProps) => {
                 } reported.`}
           </h1>
 
-          <p className="mt-5 max-w-[58ch] text-[0.9375rem] leading-relaxed text-[#c3ccc5]">
+          <p className="mt-5 max-w-[58ch] text-base leading-relaxed text-[#c3ccc5]">
             {total === 0
               ? "npm reported no vulnerabilities for this report. Keep the report as the record of that audit."
               : actionRequired > 0
@@ -45,7 +45,7 @@ const AuditBriefing = (props: AuditBriefingProps) => {
           <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
             <a
               href="#vulnerability-explorer"
-              className="inline-flex items-center gap-2 rounded-lg bg-[#e8eee9] px-5 py-2 text-sm font-semibold text-briefing transition-colors hover:bg-white focus-visible:outline-[#9fd3c4]"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#e8eee9] px-5 py-2 text-base font-semibold text-briefing transition-colors hover:bg-white focus-visible:outline-[#9fd3c4]"
             >
               {total === 0 ? "Review the evidence" : "Start triage"}
               <ArrowRightIcon className="h-4 w-4" />

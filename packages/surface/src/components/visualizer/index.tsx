@@ -172,7 +172,7 @@ const Visualizer = (props: VisualizerProps) => {
           >
             Vulnerability explorer
           </h2>
-          <p className="mt-1 max-w-[62ch] text-sm text-ink-muted">
+          <p className="mt-1 max-w-[62ch] text-base text-ink-muted">
             Read each finding in place. Open a row to see the advisory, the
             vulnerable range, and the install locations npm reported.
           </p>
@@ -188,10 +188,10 @@ const Visualizer = (props: VisualizerProps) => {
 
       <div
         data-filter-bar=""
-        className="mt-5 grid gap-3 rounded-xl border border-line bg-surface p-3"
+        className="mt-5 grid gap-5 rounded-xl border border-line bg-surface p-3"
       >
         <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
-          <div className="relative min-w-0 flex-1 sm:max-w-sm">
+          <div className="relative min-w-0 flex-1 basis-full sm:max-w-sm sm:basis-auto">
             <label htmlFor="finding-search" className="sr-only">
               Search findings
             </label>
@@ -201,8 +201,8 @@ const Visualizer = (props: VisualizerProps) => {
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search package, install location, or advisory"
-              className="h-10 w-full rounded-lg border border-line bg-surface pl-8 pr-8 text-sm text-ink placeholder:text-ink-muted focus:border-teal/50 focus-visible:ring-2 focus-visible:ring-teal/20"
+              placeholder="Search package, path, or advisory"
+              className="h-10 w-full rounded-lg border border-line bg-surface pl-8 pr-8 text-base text-ink placeholder:text-ink-muted focus:border-teal/50 focus-visible:ring-2 focus-visible:ring-teal/20"
             />
             {query.length > 0 && (
               <button
@@ -218,7 +218,11 @@ const Visualizer = (props: VisualizerProps) => {
             )}
           </div>
 
-          <div className="flex items-center gap-3 sm:ml-auto">
+          {severityFilter && (
+            <SeverityChip severity={severityFilter} onClear={onClearSeverity} />
+          )}
+
+          <div className="flex w-full items-center justify-between gap-3 sm:ml-auto sm:w-auto sm:justify-start">
             <p
               className="text-xs text-ink-muted"
               aria-live="polite"
@@ -250,35 +254,34 @@ const Visualizer = (props: VisualizerProps) => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {severityFilter && (
-            <SeverityChip severity={severityFilter} onClear={onClearSeverity} />
-          )}
-          <FilterChoiceChips
-            label="Reported change"
-            options={REMEDIATION_OPTIONS}
-            active={remediationChoice}
-            counts={remediationCounts}
-            onChoose={(choice) =>
-              setRemediationChoice((current) =>
-                current === choice ? null : choice,
-              )
-            }
-          />
-          <FilterChoiceChips
-            label="Dependency position"
-            options={POSITION_OPTIONS}
-            active={positionChoice}
-            counts={positionCounts}
-            onChoose={(choice) =>
-              setPositionChoice((current) =>
-                current === choice ? null : choice,
-              )
-            }
-          />
-        </div>
+        <div className="grid gap-3">
+          <div className="grid gap-5">
+            <FilterChoiceChips
+              label="Reported change"
+              options={REMEDIATION_OPTIONS}
+              active={remediationChoice}
+              counts={remediationCounts}
+              onChoose={(choice) =>
+                setRemediationChoice((current) =>
+                  current === choice ? null : choice,
+                )
+              }
+            />
+            <FilterChoiceChips
+              label="Dependency position"
+              options={POSITION_OPTIONS}
+              active={positionChoice}
+              counts={positionCounts}
+              onChoose={(choice) =>
+                setPositionChoice((current) =>
+                  current === choice ? null : choice,
+                )
+              }
+            />
+          </div>
 
-        <p className="text-xs text-ink-muted">{CHANGE_COST_NOTE}</p>
+          <p className="text-xs text-ink-muted">{CHANGE_COST_NOTE}</p>
+        </div>
       </div>
 
       <div
