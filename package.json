@@ -27,7 +27,7 @@
     "dev:surface": "npm run dev -w @npm-audit-visualizer/surface"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
