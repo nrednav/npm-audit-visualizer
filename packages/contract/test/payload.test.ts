@@ -41,6 +41,7 @@ const timestamps = {
 const payload: Payload = {
   schemaVersion: PAYLOAD_SCHEMA_VERSION,
   context: null,
+  lifecycle: null,
   timestamps,
   sources: [
     {
@@ -88,6 +89,7 @@ describe("payload schema", () => {
       schemaVersion: PAYLOAD_SCHEMA_VERSION,
       sources: payload.sources,
       context: null,
+      lifecycle: null,
       timestamps,
       metadata,
       findings: [],
@@ -121,7 +123,7 @@ describe("payload schema", () => {
   });
 
   it("requires the current payload version", () => {
-    expect(PAYLOAD_SCHEMA_VERSION).toBe(8);
+    expect(PAYLOAD_SCHEMA_VERSION).toBe(9);
     expect(PayloadSchema.safeParse(payload).success).toBe(true);
 
     const { schemaVersion: _omitted, ...withoutVersion } = payload;
@@ -335,6 +337,7 @@ describe("decodePayload", () => {
       schemaVersion: PAYLOAD_SCHEMA_VERSION,
       sources: payload.sources,
       context: null,
+      lifecycle: null,
       timestamps,
       metadata: {},
       findings: [],
@@ -345,6 +348,26 @@ describe("decodePayload", () => {
     expect(failure.paths[0]).toBe("metadata.vulnerabilities");
     expect(failure.paths.length).toBeGreaterThan(0);
     expect(failure.paths.length).toBeLessThanOrEqual(3);
+  });
+
+  it("requires a lifecycle field, so absence and failure cannot be omitted", () => {
+    const { lifecycle: _lifecycle, ...withoutLifecycle } = payload;
+    expect(PayloadSchema.safeParse(withoutLifecycle).success).toBe(false);
+  });
+
+  it("accepts an unavailable lifecycle artifact beside the audit", () => {
+    const result = PayloadSchema.safeParse({
+      ...payload,
+      lifecycle: {
+        status: "unavailable",
+        artifactLabel: "lifecycle.json",
+        failure: {
+          kind: "missing",
+          detail: "No file exists at lifecycle.json.",
+        },
+      },
+    });
+    expect(result.success).toBe(true);
   });
 
   it("calls a non-object a shape failure rather than a version mismatch", () => {

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "reportDigest": "sha256:9dc2ab8c0ceefdf3fa2a5c593abc2dc4d40d1b8d018192d329883a669bbb3bea",
+  "producer": {
+    "name": "registry-scrape",
+    "version": "1.0.0"
+  },
+  "observedAt": "2026-12-01T00:00:00Z",
+  "packagesExamined": ["ajv", "async"],
+  "records": [
+    {
+      "name": "ajv",
+      "range": "<6.12.3",
+      "state": "deprecated",
+      "message": "ajv versions before 6.12.3 are no longer supported. Upgrade to ajv@8, which replaces the options API and drops support for JSON Schema draft-04.",
+      "source": "npm registry"
+    }
+  ]
+}

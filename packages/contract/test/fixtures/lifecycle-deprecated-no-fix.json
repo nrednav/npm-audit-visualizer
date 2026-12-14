@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "reportDigest": "sha256:9dc2ab8c0ceefdf3fa2a5c593abc2dc4d40d1b8d018192d329883a669bbb3bea",
+  "producer": {
+    "name": "registry-scrape",
+    "version": "1.0.0"
+  },
+  "observedAt": "2026-12-01T00:00:00Z",
+  "packagesExamined": ["ansi-regex"],
+  "records": [
+    {
+      "name": "ansi-regex",
+      "range": "3.0.0 || 4.0.0 - 4.1.0",
+      "state": "deprecated",
+      "message": "These releases are unmaintained. Migrate to strip-ansi@7, which carries the corrected expression.",
+      "source": "npm registry"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "reportDigest": "sha256:9dc2ab8c0ceefdf3fa2a5c593abc2dc4d40d1b8d018192d329883a669bbb3bea",
+  "producer": {
+    "name": "registry-scrape",
+    "version": "1.0.0"
+  },
+  "observedAt": {
+    "unknown": "the producer did not record when it looked"
+  },
+  "packagesExamined": ["async"],
+  "records": [
+    {
+      "name": "async",
+      "range": {
+        "unknown": "the registry entry named no versions"
+      },
+      "state": "not-deprecated",
+      "message": {
+        "unknown": "the producer collected no notice text"
+      },
+      "source": {
+        "unknown": "the producer did not record where it read"
+      }
+    }
+  ]
+}

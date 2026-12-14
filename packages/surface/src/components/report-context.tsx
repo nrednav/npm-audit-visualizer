@@ -1,13 +1,15 @@
 import {
   type Context,
   isUnknown,
+  type LifecycleEvidence,
+  type LifecycleRecord,
   type Payload,
   type Severity,
   type SourceDescriptor,
   type Timestamp,
   type Unknown,
 } from "@npm-audit-visualizer/contract";
-import { describeAge } from "src/components/audit-age";
+import { describeAge, describeElapsed } from "src/components/audit-age";
 import { scopeLimits } from "src/components/audit-scope";
 
 const DIGEST_PREFIX_LENGTH = 12;
@@ -16,6 +18,8 @@ type ReportContextProps = {
   metadata: Payload["metadata"];
   sources: Payload["sources"];
   context: Payload["context"];
+  /** Absent means no lifecycle artifact was supplied. */
+  lifecycle?: LifecycleEvidence | null;
   timestamps: Payload["timestamps"];
 };
 
@@ -114,12 +118,130 @@ const digestText = (digest: string): string => {
   return `${algorithm}:${shown}…`;
 };
 
+const LIFECYCLE_STATE_LABELS = {
+  deprecated: "Deprecated",
+  "not-deprecated": "Not deprecated",
+} as const;
+
+const valueOrReason = (value: string | Unknown): string =>
+  isUnknown(value) ? `not supplied (${value.unknown})` : value;
+
+const unmatchedRecordSentence = (record: LifecycleRecord): string => {
+  const range = valueOrReason(record.range);
+
+  return `Unmatched lifecycle record for ${record.name} (${LIFECYCLE_STATE_LABELS[record.state]}, range ${range}): ${valueOrReason(record.message)}`;
+};
+
+/**
+ * Lifecycle artifact sentences for the provenance field. They are claims about
+ * an artifact, not about any finding: coverage, unmatched records, ambiguity,
+ * the observation instant, and a named failure all keep the artifact's own
+ * scope. Nothing is said when no artifact was supplied.
+ */
+type LifecycleSentence = { key: string; text: string };
+
+const lifecycleSentences = (
+  lifecycle: LifecycleEvidence | null,
+  now: Date,
+): LifecycleSentence[] => {
+  if (lifecycle === null) {
+    return [];
+  }
+
+  if (lifecycle.status === "unavailable") {
+    return [
+      {
+        key: "unavailable",
+        text: `Lifecycle evidence is unavailable. ${lifecycle.failure.detail}`,
+      },
+    ];
+  }
+
+  const { artifact, alignment } = lifecycle;
+  const examined = artifact.packagesExamined.length;
+  const records = artifact.records.length;
+
+  if (examined === 0 && records === 0) {
+    return [
+      {
+        key: "empty",
+        text: "The lifecycle artifact examined no packages and supplied no records.",
+      },
+    ];
+  }
+
+  const sentences: LifecycleSentence[] = [
+    {
+      key: "coverage",
+      text: `The lifecycle artifact examined ${examined} ${examined === 1 ? "package" : "packages"} and supplied ${records} ${records === 1 ? "record" : "records"}.`,
+    },
+  ];
+
+  const entries = Object.values(alignment.findings);
+  const notExamined = entries.filter(
+    (entry) => entry.state === "none" && entry.reason === "not-examined",
+  ).length;
+  const ambiguous = entries.filter(
+    (entry) => entry.state === "ambiguous",
+  ).length;
+
+  if (notExamined > 0) {
+    sentences.push({
+      key: "not-examined",
+      text: `${notExamined} ${notExamined === 1 ? "finding names a package" : "findings name packages"} this artifact did not examine.`,
+    });
+  }
+
+  if (ambiguous > 0) {
+    sentences.push({
+      key: "ambiguous",
+      text: `${ambiguous} ${ambiguous === 1 ? "finding has an ambiguous lifecycle match" : "findings have ambiguous lifecycle matches"}.`,
+    });
+  }
+
+  for (const index of alignment.unmatchedRecords) {
+    const record = artifact.records[index];
+    if (record !== undefined) {
+      sentences.push({
+        key: `unmatched-${index}`,
+        text: unmatchedRecordSentence(record),
+      });
+    }
+  }
+
+  if (isUnknown(artifact.observedAt)) {
+    sentences.push({
+      key: "observation",
+      text: `Lifecycle observation time not supplied (${artifact.observedAt.unknown}).`,
+    });
+  } else {
+    sentences.push({
+      key: "observed",
+      text: `Lifecycle observed ${artifact.observedAt}.`,
+    });
+    const age = describeElapsed(
+      artifact.observedAt,
+      now,
+      "the lifecycle observation time",
+    );
+    if (age !== null) {
+      sentences.push({
+        key: "observation-age",
+        text: `${age.charAt(0).toUpperCase()}${age.slice(1)}.`,
+      });
+    }
+  }
+
+  return sentences;
+};
+
 const ReportContext = (props: ReportContextProps) => {
-  const { metadata, sources, context, timestamps } = props;
+  const { metadata, sources, context, lifecycle = null, timestamps } = props;
   const age = isUnknown(timestamps.auditTime)
     ? null
     : describeAge(timestamps.auditTime, new Date());
   const source = reportSource(sources);
+  const lifecycleLines = lifecycleSentences(lifecycle, new Date());
   const entries = Object.entries(metadata.dependencies).filter(
     ([key]) => key !== "total",
   );
@@ -227,6 +349,16 @@ const ReportContext = (props: ReportContextProps) => {
             </div>
           )}
         </dl>
+      )}
+
+      {lifecycleLines.length === 0 ? null : (
+        <div className="mt-3 max-w-[96ch] space-y-1 text-pretty text-sm text-ink-muted">
+          {lifecycleLines.map((line) => (
+            <p key={line.key} className="whitespace-pre-wrap break-words">
+              {line.text}
+            </p>
+          ))}
+        </div>
       )}
     </section>
   );

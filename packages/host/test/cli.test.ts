@@ -11,6 +11,8 @@ import path from "node:path";
 import {
   CONTEXT_SCHEMA_VERSION,
   type Context,
+  LIFECYCLE_SCHEMA_VERSION,
+  type Lifecycle,
 } from "@npm-audit-visualizer/contract";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { run } from "../src/cli.js";
@@ -534,6 +536,185 @@ describe("a context artifact", () => {
   });
 });
 
+describe("a lifecycle artifact", () => {
+  it("serves aligned lifecycle evidence beside the findings", async () => {
+    const reportPath = fixturePath("few-vulnerabilities-audit-report");
+    const read = await readReport(reportPath);
+
+    if (!read.ok) {
+      throw new Error("the fixture must be a valid report");
+    }
+
+    const lifecyclePath = await writeLifecycle({
+      ...lifecycleFor(read.digest),
+      packagesExamined: [
+        "nodemon",
+        "semver",
+        "simple-update-notifier",
+        "other",
+      ],
+      records: [
+        {
+          name: "nodemon",
+          range: "2.0.19 - 2.0.22",
+          state: "deprecated",
+          message: "Use nodemon 3 instead.",
+          source: "https://registry.npmjs.org/nodemon",
+        },
+        {
+          name: "semver",
+          range: ">=7.0.0 <7.5.0",
+          state: "deprecated",
+          message: "Partial range note.",
+          source: "https://registry.npmjs.org/semver",
+        },
+        {
+          name: "other",
+          range: "^1.0.0",
+          state: "not-deprecated",
+          message: "Still maintained.",
+          source: "https://registry.npmjs.org/other",
+        },
+      ],
+    });
+    const sink = harness();
+    const done = run(
+      [
+        "--file",
+        reportPath,
+        "--lifecycle",
+        lifecyclePath,
+        "--port",
+        "0",
+        "--no-open",
+      ],
+      sink.io,
+    );
+
+    const address = await addressOf(sink);
+    const response = await fetch(address + "/report.json");
+    const body = (await response.json()) as {
+      lifecycle: {
+        status: string;
+        alignment: {
+          findings: Record<string, unknown>;
+          unmatchedRecords: number[];
+        };
+      };
+    };
+
+    expect(body.lifecycle.status).toBe("available");
+    expect(body.lifecycle.alignment.findings.nodemon).toEqual({
+      state: "certain",
+      record: 0,
+    });
+    expect(body.lifecycle.alignment.findings.semver).toEqual({
+      state: "ambiguous",
+      candidates: [1],
+      reason: "range-overlap",
+    });
+    expect(body.lifecycle.alignment.findings["simple-update-notifier"]).toEqual(
+      {
+        state: "none",
+        reason: "no-record",
+      },
+    );
+    expect(body.lifecycle.alignment.unmatchedRecords).toEqual([2]);
+    expect(sink.err).toEqual([]);
+
+    sink.controller.abort();
+    expect(await done).toBe(0);
+  });
+
+  it("names a failed lifecycle artifact while the audit still renders", async () => {
+    const reportPath = fixturePath("few-vulnerabilities-audit-report");
+    const sink = harness();
+    const done = run(
+      [
+        "--file",
+        reportPath,
+        "--lifecycle",
+        path.join(tmpdir(), "nav-absent-lifecycle.json"),
+        "--port",
+        "0",
+        "--no-open",
+      ],
+      sink.io,
+    );
+
+    const address = await addressOf(sink);
+    const response = await fetch(address + "/report.json");
+    const body = (await response.json()) as {
+      lifecycle: {
+        status: string;
+        artifactLabel: string;
+        failure: { kind: string; detail: string };
+      };
+      metadata: { vulnerabilities: { total: number } };
+      findings: unknown[];
+    };
+
+    expect(body.lifecycle.status).toBe("unavailable");
+    expect(body.lifecycle.failure.kind).toBe("missing");
+    expect(body.lifecycle.artifactLabel).toBe("nav-absent-lifecycle.json");
+    expect(JSON.stringify(body.lifecycle)).not.toContain(
+      tmpdir().replace(/^\//, ""),
+    );
+    // The audit renders unchanged beside the failed optional artifact.
+    expect(body.metadata.vulnerabilities.total).toBe(3);
+    expect(body.findings).toHaveLength(3);
+    expect(sink.err.join("\n")).toContain("Lifecycle evidence is unavailable");
+
+    sink.controller.abort();
+    expect(await done).toBe(0);
+  });
+
+  it("still refuses the run when the primary report cannot be read", async () => {
+    const sink = harness();
+    const lifecyclePath = await writeLifecycle(
+      lifecycleFor("sha256:" + "1".repeat(64)),
+    );
+    const code = await run(
+      [
+        "--file",
+        path.join(tmpdir(), "nav-absent-report.json"),
+        "--lifecycle",
+        lifecyclePath,
+        "--port",
+        "0",
+        "--no-open",
+      ],
+      sink.io,
+    );
+
+    expect(code).toBe(1);
+    expect(sink.out).toEqual([]);
+  });
+
+  it("serves no lifecycle when none was supplied", async () => {
+    const sink = harness();
+    const done = run(
+      [
+        "--file",
+        fixturePath("few-vulnerabilities-audit-report"),
+        "--port",
+        "0",
+        "--no-open",
+      ],
+      sink.io,
+    );
+
+    const address = await addressOf(sink);
+    const response = await fetch(address + "/report.json");
+    const body = (await response.json()) as { lifecycle: unknown };
+
+    expect(body.lifecycle).toBeNull();
+
+    sink.controller.abort();
+    expect(await done).toBe(0);
+  });
+});
+
 const temporaryDirectories: string[] = [];
 
 const writeContext = async (
@@ -558,6 +739,26 @@ const contextFor = (reportDigest: string): Context => ({
   npmVersion: "11.21.3",
   nodeVersion: "26.15.0",
   projectLabel: "checkout-service",
+});
+
+const writeLifecycle = async (
+  body: Lifecycle | Record<string, unknown>,
+): Promise<string> => {
+  const directory = await mkdtemp(path.join(tmpdir(), "nav-lifecycle-"));
+  temporaryDirectories.push(directory);
+  const filePath = path.join(directory, "lifecycle.json");
+  await writeFile(filePath, JSON.stringify(body), "utf8");
+
+  return filePath;
+};
+
+const lifecycleFor = (reportDigest: string): Lifecycle => ({
+  schemaVersion: LIFECYCLE_SCHEMA_VERSION,
+  reportDigest,
+  producer: { name: "registry-scrape", version: "1.0.0" },
+  observedAt: "2026-12-01T00:00:00Z",
+  packagesExamined: [],
+  records: [],
 });
 
 const writeReport = async (body: string): Promise<string> => {

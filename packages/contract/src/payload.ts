@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ContextSchema } from "./context.js";
 import { DerivationSchema } from "./evidence.js";
+import { LifecycleEvidenceSchema } from "./lifecycle.js";
 import { RemediationSchema } from "./remediation.js";
 import { AdvisorySchema, MetadataSchema } from "./report.js";
 import { SeveritySchema } from "./severity.js";
@@ -77,8 +78,10 @@ export type DependencyGraph = z.infer<typeof DependencyGraphSchema>;
  * refused rather than read as a state this contract cannot name.
  * 8 added `context`, so a version-7 payload is refused rather than read as an
  * audit whose coverage is unstated everywhere the reader looks.
+ * 9 added `lifecycle`, so a version-8 payload is refused rather than read as an
+ * audit whose maintenance evidence is unstated everywhere the reader looks.
  */
-export const PAYLOAD_SCHEMA_VERSION = 8;
+export const PAYLOAD_SCHEMA_VERSION = 9;
 
 export const PayloadSchema = z.object({
   schemaVersion: z.literal(PAYLOAD_SCHEMA_VERSION),
@@ -95,6 +98,13 @@ export const PayloadSchema = z.object({
    * it could not state.
    */
   context: ContextSchema.nullable(),
+  /**
+   * What the optional lifecycle artifact said, or null when none was supplied.
+   * Null is the absence of an artifact; unavailable is an artifact that was
+   * supplied and could not be read. The page must not conflate them, so the
+   * payload cannot either.
+   */
+  lifecycle: LifecycleEvidenceSchema.nullable(),
   timestamps: TimestampsSchema,
   metadata: MetadataSchema,
   findings: z.array(FindingSchema),

@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { open, readFile } from "node:fs/promises";
 import {
   type AuditReport,
   AuditReportSchema,
@@ -71,6 +71,10 @@ const describeFileError = (source: string, error: unknown): FileReadFailure => {
 
   if (code === "EACCES" || code === "EPERM") {
     return { kind: "unreadable", source, reason: "permission denied" };
+  }
+
+  if (code === "EFBIG") {
+    return { kind: "unreadable", source, reason: errorMessage(error) };
   }
 
   return {
@@ -158,13 +162,63 @@ export const parseReport = (text: string, source: string): ParseResult => {
  * The digest is returned beside the parsed value rather than inside it, because
  * the digest belongs to the bytes and the parse does not.
  */
+export type ReadJsonOptions = {
+  /**
+   * The most bytes this read will consume. The bytes are read through one
+   * handle into a buffer of this size plus one, so a file that grows between
+   * a stat and a read cannot bring more into memory than the cap.
+   */
+  maxBytes?: number;
+};
+
+const readBounded = async (
+  filePath: string,
+  maxBytes: number,
+): Promise<Uint8Array> => {
+  const handle = await open(filePath, "r");
+
+  try {
+    const buffer = Buffer.alloc(maxBytes + 1);
+    let filled = 0;
+
+    while (filled < buffer.length) {
+      const { bytesRead } = await handle.read(
+        buffer,
+        filled,
+        buffer.length - filled,
+        null,
+      );
+      if (bytesRead === 0) {
+        break;
+      }
+      filled += bytesRead;
+    }
+
+    if (filled > maxBytes) {
+      const error = new Error(
+        `it is larger than ${maxBytes} bytes`,
+      ) as NodeJS.ErrnoException;
+      error.code = "EFBIG";
+      throw error;
+    }
+
+    return buffer.subarray(0, filled);
+  } finally {
+    await handle.close();
+  }
+};
+
 export const readJsonFile = async (
   filePath: string,
+  options: ReadJsonOptions = {},
 ): Promise<JsonFileResult> => {
   let bytes: Uint8Array;
 
   try {
-    bytes = await readFile(filePath);
+    bytes =
+      options.maxBytes === undefined
+        ? await readFile(filePath)
+        : await readBounded(filePath, options.maxBytes);
   } catch (error) {
     return { ok: false, failure: describeFileError(filePath, error) };
   }

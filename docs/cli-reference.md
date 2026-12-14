@@ -24,14 +24,15 @@ and network. It writes no report file.
 
 ## Options
 
-| Option                   | Type                | Default | Required | Description                                                         |
-| ------------------------ | ------------------- | ------- | -------- | ------------------------------------------------------------------- |
-| `-f`, `--file <path>`    | path                | none    | no       | Read this report instead of auditing the current directory.         |
-| `-c`, `--context <path>` | path                | none    | no       | Read what the audit covered. Admitted only for the report it names. |
-| `-p`, `--port <number>`  | integer `0`–`65535` | `1248`  | no       | First port to try. `0` asks the operating system for any free port. |
-| `--no-open`              | flag                | open    | no       | Serve the page without launching a browser.                         |
-| `-d`, `--debug`          | flag                | off     | no       | Print the stages the run goes through to stderr.                    |
-| `-h`, `--help`           | flag                | —       | no       | Print usage and exit.                                               |
+| Option                     | Type                | Default | Required | Description                                                                                         |
+| -------------------------- | ------------------- | ------- | -------- | --------------------------------------------------------------------------------------------------- |
+| `-f`, `--file <path>`      | path                | none    | no       | Read this report instead of auditing the current directory.                                         |
+| `-c`, `--context <path>`   | path                | none    | no       | Read what the audit covered. Admitted only for the report it names.                                 |
+| `-l`, `--lifecycle <path>` | path                | none    | no       | Read optional package lifecycle statements. A failed artifact degrades and the audit still renders. |
+| `-p`, `--port <number>`    | integer `0`–`65535` | `1248`  | no       | First port to try. `0` asks the operating system for any free port.                                 |
+| `--no-open`                | flag                | open    | no       | Serve the page without launching a browser.                                                         |
+| `-d`, `--debug`            | flag                | off     | no       | Print the stages the run goes through to stderr.                                                    |
+| `-h`, `--help`             | flag                | —       | no       | Print usage and exit.                                                                               |
 
 Port retry: the command tries up to 10 consecutive ports starting at the
 requested one. Each attempt uses a fresh server, and the address printed is the
@@ -43,11 +44,11 @@ connections from other machines.
 
 ## Exit codes
 
-| Code  | Condition                                                                                                                                                                                                                                                  |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`   | `--help` printed, or the server stopped cleanly on an interrupt.                                                                                                                                                                                           |
-| `1`   | Refusal: an unknown option, a stray argument, a port outside `0`–`65535`, an audit that could not produce a valid report, an unreadable or invalid report file, a context that could not be read or that names another report, or a missing surface build. |
-| `130` | An interrupt arrived before serving began, including during the audit.                                                                                                                                                                                     |
+| Code  | Condition                                                                                                                                                                                                                                                                                                                                                            |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`   | `--help` printed, or the server stopped cleanly on an interrupt.                                                                                                                                                                                                                                                                                                     |
+| `1`   | Refusal: an unknown option, a stray argument, a port outside `0`–`65535`, an audit that could not produce a valid report, an unreadable or invalid report file, a context that could not be read or that names another report, or a missing surface build. A failed lifecycle artifact does not change this: it degrades to unavailable and the run still exits `0`. |
+| `130` | An interrupt arrived before serving began, including during the audit.                                                                                                                                                                                                                                                                                               |
 
 ## Report requirements
 
@@ -119,13 +120,14 @@ response does not describe the served tree.
 
 ## Payload
 
-The `/report.json` route returns a payload with six top-level fields.
+The `/report.json` route returns a payload with seven top-level fields.
 
 | Field           | Type   | Description                                                      |
 | --------------- | ------ | ---------------------------------------------------------------- |
-| `schemaVersion` | number | The payload contract this document describes. Currently `8`.     |
+| `schemaVersion` | number | The payload contract this document describes. Currently `9`.     |
 | `sources`       | array  | The artifacts this payload was built from. At least one.         |
 | `context`       | object | What the audit covered, or `null` when no artifact was supplied. |
+| `lifecycle`     | object | Lifecycle evidence: `null`, `available`, or `unavailable`.       |
 | `metadata`      | object | Vulnerability and dependency counts.                             |
 | `findings`      | array  | One entry per reported vulnerability, ordered most urgent first. |
 | `graph`         | object | Nodes and edges for the dependency view.                         |
@@ -141,6 +143,8 @@ is stated. Version `7` replaced each finding's `fix` with `remediation`, so a
 change whose target npm withheld is its own state rather than a fix with two null
 fields. Version `8` added `context`, so a payload that states nothing about the
 audit's coverage is refused rather than read as an audit that covered everything.
+Version `9` added `lifecycle`, so a payload that states nothing about maintenance
+evidence is refused rather than read as an audit with no lifecycle artifact.
 Each change moved the version, and a payload from an earlier version is refused by
 name rather than read as if it carried the new shape. The versions a payload
 mentions are compared below.
@@ -294,6 +298,25 @@ the severity threshold, with the artifact's reason wherever either is unknown. I
 the provenance field it states the project label and the npm and Node versions, and
 the audit time appears in its own field as described above. With no context the page
 makes no coverage claim at all, because an absent artifact is not an unknown fact.
+
+### `lifecycle`
+
+`lifecycle` is `null` when no artifact was supplied, or an object with one of two
+statuses:
+
+- `available` carries the validated artifact and the alignment: `findings` maps
+  every finding id to a certain record index, an ambiguous candidate list with a
+  reason, or `none` with a reason (`not-examined` or `no-record`), and
+  `unmatchedRecords` lists record indexes that apply to no finding.
+- `unavailable` carries a safe `artifactLabel` (the file's own name, never a
+  path), a failure `kind`, and a bounded `detail`. The kinds are `missing`,
+  `unreadable`, `not-json`, `not-a-lifecycle`, `unsupported-version`,
+  `digest-mismatch`, and `comparison-limit`.
+
+`null` and `unavailable` are different claims: `null` means nothing was looked
+at, while `unavailable` means an artifact was supplied and could not be used.
+A lifecycle failure never refuses the run and never changes the audit's findings,
+severity counts, or context. See [Writing a package lifecycle artifact](package-lifecycle.md).
 
 ### Evidence origins and unknowns
 

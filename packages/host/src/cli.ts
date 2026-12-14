@@ -12,6 +12,7 @@ import {
   describeContextReadFailure,
   readContext,
 } from "./report/context.js";
+import { acquireLifecycle } from "./report/lifecycle.js";
 import { buildPayload } from "./report/model.js";
 import { describeReadFailure, readReport } from "./report/read.js";
 import { sourceOfAudit, sourceOfFile } from "./report/source.js";
@@ -24,6 +25,7 @@ const USAGE = `npm-audit-visualizer — audit the current project and read the r
 
 Usage
   npm-audit-visualizer [--file <report.json>] [--context <context.json>]
+                      [--lifecycle <lifecycle.json>]
 
 Runs "npm audit --json" in the current directory, then serves the findings.
 
@@ -33,6 +35,10 @@ Options
   -c, --context <path>
                       Read a context artifact that states what the audit
                       covered. It is admitted only when it names this report.
+  -l, --lifecycle <path>
+                      Read an optional lifecycle artifact of package deprecation
+                      statements for this report. A failed artifact is named on
+                      the page and the audit still renders.
   -p, --port <number> First port to try, 0 for any free port. Default ${DEFAULT_PORT}.
       --no-open       Serve the page without opening a browser.
   -d, --debug         Print the stages the run goes through.
@@ -58,6 +64,7 @@ export type CliIo = {
 type Options = {
   file: string | null;
   context: string | null;
+  lifecycle: string | null;
   port: number;
   open: boolean;
   debug: boolean;
@@ -84,6 +91,7 @@ const parse = (argv: string[]): Intent => {
   let values: {
     file?: string;
     context?: string;
+    lifecycle?: string;
     port?: string;
     open?: boolean;
     "no-open"?: boolean;
@@ -99,6 +107,7 @@ const parse = (argv: string[]): Intent => {
       options: {
         file: { type: "string", short: "f" },
         context: { type: "string", short: "c" },
+        lifecycle: { type: "string", short: "l" },
         port: { type: "string", short: "p" },
         open: { type: "boolean" },
         "no-open": { type: "boolean" },
@@ -148,6 +157,10 @@ const parse = (argv: string[]): Intent => {
         values.context === undefined || values.context.trim() === ""
           ? null
           : values.context,
+      lifecycle:
+        values.lifecycle === undefined || values.lifecycle.trim() === ""
+          ? null
+          : values.lifecycle,
       port,
       open: values.open !== false && values["no-open"] !== true,
       debug: values.debug === true,
@@ -236,12 +249,31 @@ export const run = async (argv: string[], io: CliIo): Promise<number> => {
     context = bound.context;
   }
 
+  if (options.lifecycle !== null && options.debug) {
+    io.out(`Reading ${options.lifecycle}`);
+  }
+
+  const lifecycle = await acquireLifecycle(
+    options.lifecycle,
+    Object.entries(report.vulnerabilities).map(([id, vulnerability]) => ({
+      id,
+      name: vulnerability.name,
+      range: vulnerability.range,
+    })),
+    reportDigest,
+  );
+
+  if (lifecycle.warning !== null) {
+    io.err(lifecycle.warning);
+  }
+
   const payload = buildPayload(report, sources, {
     observedAt: observedAt ?? {
       unknown: "the report was read from a file, so this tool observed nothing",
     },
     now: io.now,
     context,
+    lifecycle: lifecycle.evidence,
   });
 
   if (options.debug) {

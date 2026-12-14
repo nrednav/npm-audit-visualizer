@@ -27,6 +27,7 @@ const emptyPayload: Payload = {
   schemaVersion: loadedPayload.schemaVersion,
   sources: loadedPayload.sources,
   context: null,
+  lifecycle: null,
   timestamps: loadedPayload.timestamps,
   metadata: {
     vulnerabilities: {

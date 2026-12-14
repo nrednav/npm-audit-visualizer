@@ -57,12 +57,14 @@ const AuditWorkspace = () => {
           metadata={payload.metadata}
           sources={payload.sources}
           context={payload.context}
+          lifecycle={payload.lifecycle}
           timestamps={payload.timestamps}
         />
 
         <Visualizer
           findings={payload.findings}
           graph={payload.graph}
+          lifecycle={payload.lifecycle}
           severityFilter={severityFilter}
           onClearSeverity={() => setSeverityFilter(null)}
         />

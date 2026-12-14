@@ -7,6 +7,7 @@ import { PAYLOAD_SCHEMA_VERSION } from "@npm-audit-visualizer/contract";
 export const FIXTURE_PAYLOAD: Payload = {
   schemaVersion: PAYLOAD_SCHEMA_VERSION,
   context: null,
+  lifecycle: null,
   timestamps: {
     auditTime: { unknown: "npm audit --json states no creation time" },
     observedAt: { unknown: "nothing was observed" },

@@ -6,6 +6,7 @@ import {
   type Finding,
   type GraphEdge,
   type GraphNode,
+  type LifecycleEvidence,
   PAYLOAD_SCHEMA_VERSION,
   type Payload,
   type Remediation,
@@ -188,6 +189,13 @@ export type BuildInputs = {
    * that describes a different report.
    */
   context: Context | null;
+  /**
+   * Already bound and aligned lifecycle evidence, null when no artifact was
+   * supplied, or an unavailable value when one was supplied and failed. The
+   * build does not read anything, so a payload cannot depend on a file that
+   * changed after this decision.
+   */
+  lifecycle: LifecycleEvidence | null;
 };
 
 export const buildPayload = (
@@ -197,6 +205,7 @@ export const buildPayload = (
     observedAt: { unknown: "nothing was observed" },
     now: () => new Date(),
     context: null,
+    lifecycle: null,
   },
 ): Payload => {
   const findings = Object.entries(report.vulnerabilities)
@@ -207,6 +216,7 @@ export const buildPayload = (
     schemaVersion: PAYLOAD_SCHEMA_VERSION,
     sources: [...sources],
     context: inputs.context,
+    lifecycle: inputs.lifecycle,
     timestamps: {
       /**
        * The context artifact is the thing whose job is to say when the audit

@@ -1,4 +1,8 @@
-import type { DependencyGraph, Finding } from "@npm-audit-visualizer/contract";
+import type {
+  DependencyGraph,
+  Finding,
+  LifecycleEvidence,
+} from "@npm-audit-visualizer/contract";
 import { useMemo, useState } from "react";
 import {
   FilterChoiceChips,
@@ -11,6 +15,13 @@ import {
   SearchIcon,
   TableIcon,
 } from "src/components/icons";
+import {
+  LIFECYCLE_CHOICES,
+  LIFECYCLE_OPTIONS,
+  type LifecycleChoice,
+  lifecycleReportedChange,
+  matchesLifecycleChoice,
+} from "src/components/lifecycle-filter";
 import {
   matchesPositionChoice,
   POSITION_CHOICES,
@@ -26,11 +37,14 @@ import {
 import { TabList } from "src/components/tab-list";
 import VulnerabilityGraphComponent from "src/components/visualizer/vulnerability-graph";
 import VulnerabilityTableComponent from "src/components/visualizer/vulnerability-table";
+import { lifecycleStateOf } from "src/components/visualizer/vulnerability-table/lifecycle-summary";
 import type { Severity } from "src/constants";
 
 type VisualizerProps = {
   findings: Finding[];
   graph: DependencyGraph;
+  /** Absent means no lifecycle artifact was supplied. */
+  lifecycle?: LifecycleEvidence | null;
   severityFilter: Severity | null;
   onClearSeverity: () => void;
 };
@@ -70,7 +84,13 @@ const passesOtherFilters = (
 };
 
 const Visualizer = (props: VisualizerProps) => {
-  const { findings: table, graph, severityFilter, onClearSeverity } = props;
+  const {
+    findings: table,
+    graph,
+    lifecycle = null,
+    severityFilter,
+    onClearSeverity,
+  } = props;
   const [selectedTab, setSelectedTab] = useState(0);
   const [query, setQuery] = useState("");
   const [remediationChoice, setRemediationChoice] =
@@ -78,6 +98,9 @@ const Visualizer = (props: VisualizerProps) => {
   const [positionChoice, setPositionChoice] = useState<PositionChoice | null>(
     null,
   );
+  const [lifecycleChoice, setLifecycleChoice] =
+    useState<LifecycleChoice | null>(null);
+  const lifecycleAvailable = lifecycle?.status === "available";
 
   const normalizedQuery = query.trim().toLowerCase();
 
@@ -87,19 +110,31 @@ const Visualizer = (props: VisualizerProps) => {
     );
   }, [table, severityFilter, normalizedQuery]);
 
-  const filteredTable = useMemo(() => {
-    return inScope.filter(
-      (finding) =>
-        matchesRemediationChoice(
-          finding.remediation.state,
-          remediationChoice,
-        ) && matchesPositionChoice(finding.direct, positionChoice),
-    );
-  }, [inScope, remediationChoice, positionChoice]);
+  const matchesAllChoices = useMemo(() => {
+    return (finding: Finding): boolean =>
+      matchesRemediationChoice(finding.remediation.state, remediationChoice) &&
+      matchesPositionChoice(finding.direct, positionChoice) &&
+      matchesLifecycleChoice(
+        lifecycleStateOf(finding.id, lifecycle),
+        lifecycleReportedChange(finding),
+        lifecycleChoice,
+      );
+  }, [remediationChoice, positionChoice, lifecycleChoice, lifecycle]);
+
+  const filteredTable = useMemo(
+    () => inScope.filter(matchesAllChoices),
+    [inScope, matchesAllChoices],
+  );
 
   const remediationCounts = useMemo(() => {
-    const candidates = inScope.filter((finding) =>
-      matchesPositionChoice(finding.direct, positionChoice),
+    const candidates = inScope.filter(
+      (finding) =>
+        matchesPositionChoice(finding.direct, positionChoice) &&
+        matchesLifecycleChoice(
+          lifecycleStateOf(finding.id, lifecycle),
+          lifecycleReportedChange(finding),
+          lifecycleChoice,
+        ),
     );
 
     return REMEDIATION_CHOICES.reduce(
@@ -111,11 +146,20 @@ const Visualizer = (props: VisualizerProps) => {
       },
       {} as Record<RemediationChoice, number>,
     );
-  }, [inScope, positionChoice]);
+  }, [inScope, positionChoice, lifecycle, lifecycleChoice]);
 
   const positionCounts = useMemo(() => {
-    const candidates = inScope.filter((finding) =>
-      matchesRemediationChoice(finding.remediation.state, remediationChoice),
+    const candidates = inScope.filter(
+      (finding) =>
+        matchesRemediationChoice(
+          finding.remediation.state,
+          remediationChoice,
+        ) &&
+        matchesLifecycleChoice(
+          lifecycleStateOf(finding.id, lifecycle),
+          lifecycleReportedChange(finding),
+          lifecycleChoice,
+        ),
     );
 
     return POSITION_CHOICES.reduce(
@@ -127,12 +171,37 @@ const Visualizer = (props: VisualizerProps) => {
       },
       {} as Record<PositionChoice, number>,
     );
-  }, [inScope, remediationChoice]);
+  }, [inScope, remediationChoice, lifecycle, lifecycleChoice]);
+
+  const lifecycleCounts = useMemo(() => {
+    const candidates = inScope.filter(
+      (finding) =>
+        matchesRemediationChoice(
+          finding.remediation.state,
+          remediationChoice,
+        ) && matchesPositionChoice(finding.direct, positionChoice),
+    );
+
+    return LIFECYCLE_CHOICES.reduce(
+      (counts, choice) => {
+        counts[choice] = candidates.filter((finding) =>
+          matchesLifecycleChoice(
+            lifecycleStateOf(finding.id, lifecycle),
+            lifecycleReportedChange(finding),
+            choice,
+          ),
+        ).length;
+        return counts;
+      },
+      {} as Record<LifecycleChoice, number>,
+    );
+  }, [inScope, remediationChoice, positionChoice, lifecycle]);
 
   const filtersActive =
     severityFilter !== null ||
     remediationChoice !== null ||
     positionChoice !== null ||
+    lifecycleChoice !== null ||
     normalizedQuery.length > 0;
 
   const resetAll = () => {
@@ -140,6 +209,7 @@ const Visualizer = (props: VisualizerProps) => {
     setQuery("");
     setRemediationChoice(null);
     setPositionChoice(null);
+    setLifecycleChoice(null);
   };
 
   const tabs = [
@@ -278,6 +348,19 @@ const Visualizer = (props: VisualizerProps) => {
                 )
               }
             />
+            {lifecycleAvailable && (
+              <FilterChoiceChips
+                label="Lifecycle"
+                options={LIFECYCLE_OPTIONS}
+                active={lifecycleChoice}
+                counts={lifecycleCounts}
+                onChoose={(choice) =>
+                  setLifecycleChoice((current) =>
+                    current === choice ? null : choice,
+                  )
+                }
+              />
+            )}
           </div>
 
           <p className="text-xs text-ink-muted">{CHANGE_COST_NOTE}</p>
@@ -293,7 +376,8 @@ const Visualizer = (props: VisualizerProps) => {
           <VulnerabilityTableComponent
             data={filteredTable}
             totalCount={table.length}
-            resetKey={`${severityFilter ?? "all"}|${normalizedQuery}|${remediationChoice ?? "any"}|${positionChoice ?? "both"}`}
+            lifecycle={lifecycle}
+            resetKey={`${severityFilter ?? "all"}|${normalizedQuery}|${remediationChoice ?? "any"}|${positionChoice ?? "both"}|${lifecycleChoice ?? "any"}`}
             onResetAll={resetAll}
           />
         ) : (
