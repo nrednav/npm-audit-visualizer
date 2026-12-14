@@ -58,7 +58,7 @@ const errorCode = (error: unknown): string | undefined => {
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-const describeFileError = (source: string, error: unknown): ReadFailure => {
+const describeFileError = (source: string, error: unknown): FileReadFailure => {
   const code = errorCode(error);
 
   if (code === "ENOENT") {
@@ -83,7 +83,9 @@ const describeFileError = (source: string, error: unknown): ReadFailure => {
 const parseJson = (
   text: string,
   source: string,
-): { ok: true; raw: unknown } | { ok: false; failure: FileReadFailure } => {
+):
+  | { ok: true; raw: unknown }
+  | { ok: false; failure: Extract<ReadFailure, { kind: "not-json" }> } => {
   try {
     return { ok: true, raw: JSON.parse(text) as unknown };
   } catch (error) {
@@ -187,17 +189,32 @@ export const readReport = async (filePath: string): Promise<ReadResult> => {
 };
 
 /**
+ * The three sentences every artifact read from a file can need. They name the
+ * source and the reason, and nothing else, so each artifact's own description
+ * adds only what is specific to it.
+ */
+export const describeFileFailure = (failure: FileReadFailure): string => {
+  switch (failure.kind) {
+    case "missing":
+      return `No file exists at ${failure.source}.`;
+    case "unreadable":
+      return `Cannot read ${failure.source}: ${failure.reason}.`;
+    case "not-json":
+      return `${failure.source} is not valid JSON: ${failure.reason}`;
+  }
+};
+
+/**
  * One sentence per failure kind, so that "not a report" can never be mistaken
  * for "a report with no findings".
  */
 export const describeReadFailure = (failure: ReadFailure): string => {
   switch (failure.kind) {
     case "missing":
-      return `No file exists at ${failure.source}. Pass the path of a report written by "npm audit --json > report.json".`;
+      return `${describeFileFailure(failure)} Pass the path of a report written by "npm audit --json > report.json".`;
     case "unreadable":
-      return `Cannot read ${failure.source}: ${failure.reason}.`;
     case "not-json":
-      return `${failure.source} is not valid JSON: ${failure.reason}`;
+      return describeFileFailure(failure);
     case "not-a-report":
       return `${failure.source} is not an npm audit report. Could not read: ${failure.paths.join(", ")}.`;
     case "unsupported-version":

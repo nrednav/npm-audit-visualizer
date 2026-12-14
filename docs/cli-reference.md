@@ -24,13 +24,14 @@ and network. It writes no report file.
 
 ## Options
 
-| Option                  | Type                | Default | Required | Description                                                         |
-| ----------------------- | ------------------- | ------- | -------- | ------------------------------------------------------------------- |
-| `-f`, `--file <path>`   | path                | none    | no       | Read this report instead of auditing the current directory.         |
-| `-p`, `--port <number>` | integer `0`–`65535` | `1248`  | no       | First port to try. `0` asks the operating system for any free port. |
-| `--no-open`             | flag                | open    | no       | Serve the page without launching a browser.                         |
-| `-d`, `--debug`         | flag                | off     | no       | Print the stages the run goes through to stderr.                    |
-| `-h`, `--help`          | flag                | —       | no       | Print usage and exit.                                               |
+| Option                   | Type                | Default | Required | Description                                                         |
+| ------------------------ | ------------------- | ------- | -------- | ------------------------------------------------------------------- |
+| `-f`, `--file <path>`    | path                | none    | no       | Read this report instead of auditing the current directory.         |
+| `-c`, `--context <path>` | path                | none    | no       | Read what the audit covered. Admitted only for the report it names. |
+| `-p`, `--port <number>`  | integer `0`–`65535` | `1248`  | no       | First port to try. `0` asks the operating system for any free port. |
+| `--no-open`              | flag                | open    | no       | Serve the page without launching a browser.                         |
+| `-d`, `--debug`          | flag                | off     | no       | Print the stages the run goes through to stderr.                    |
+| `-h`, `--help`           | flag                | —       | no       | Print usage and exit.                                               |
 
 Port retry: the command tries up to 10 consecutive ports starting at the
 requested one. Each attempt uses a fresh server, and the address printed is the
@@ -42,11 +43,11 @@ connections from other machines.
 
 ## Exit codes
 
-| Code  | Condition                                                                                                                                                                                   |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`   | `--help` printed, or the server stopped cleanly on an interrupt.                                                                                                                            |
-| `1`   | Refusal: an unknown option, a stray argument, a port outside `0`–`65535`, an audit that could not produce a valid report, an unreadable or invalid report file, or a missing surface build. |
-| `130` | An interrupt arrived before serving began, including during the audit.                                                                                                                      |
+| Code  | Condition                                                                                                                                                                                                                                                  |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`   | `--help` printed, or the server stopped cleanly on an interrupt.                                                                                                                                                                                           |
+| `1`   | Refusal: an unknown option, a stray argument, a port outside `0`–`65535`, an audit that could not produce a valid report, an unreadable or invalid report file, a context that could not be read or that names another report, or a missing surface build. |
+| `130` | An interrupt arrived before serving began, including during the audit.                                                                                                                                                                                     |
 
 ## Report requirements
 
@@ -79,6 +80,30 @@ Automatic-audit failures are also distinguished.
 | `failed`      | npm exited nonzero and its output was not a valid report.                  |
 | `report`      | npm exited zero and its output was not a valid report.                     |
 
+## Context artifacts
+
+An audit report describes one moment of one project and states neither. A context
+artifact supplies the statements the report leaves out, and it is always an
+explicit input: `--context <path>`. No sidecar is discovered by name, because a
+file found next to a report is not evidence about that report.
+
+The artifact is admitted in one order, and every step can refuse:
+
+1. The file is read. A missing file, an unreadable file, or bytes that are not
+   JSON are refused with the shared file failure kinds.
+2. Its `schemaVersion` is compared to the version this tool reads. A different
+   value, a missing value, or a value of another type is refused as
+   `unsupported-version`, naming the found and supported versions.
+3. Its shape is checked. A context that does not match the schema is refused as
+   `not-a-context`, naming the field paths that could not be read.
+4. Its `reportDigest` is compared to the digest of the report this run read or
+   produced. A different digest is refused as `digest-mismatch`, naming both.
+
+A refused context stops the run before the page is served. It is never attached to
+a report it does not describe, and it is never replaced by an empty context. Run
+without `--context` if none is available: the payload then carries `null`, which
+says that no artifact was supplied, and the page shows nothing in its place.
+
 ## HTTP routes
 
 | Route              | Response                                | Cache                                    |
@@ -94,12 +119,13 @@ response does not describe the served tree.
 
 ## Payload
 
-The `/report.json` route returns a payload with five top-level fields.
+The `/report.json` route returns a payload with six top-level fields.
 
 | Field           | Type   | Description                                                      |
 | --------------- | ------ | ---------------------------------------------------------------- |
-| `schemaVersion` | number | The payload contract this document describes. Currently `7`.     |
+| `schemaVersion` | number | The payload contract this document describes. Currently `8`.     |
 | `sources`       | array  | The artifacts this payload was built from. At least one.         |
+| `context`       | object | What the audit covered, or `null` when no artifact was supplied. |
 | `metadata`      | object | Vulnerability and dependency counts.                             |
 | `findings`      | array  | One entry per reported vulnerability, ordered most urgent first. |
 | `graph`         | object | Nodes and edges for the dependency view.                         |
@@ -113,9 +139,11 @@ Version `2` added `sources`, which is required. Version `3` made two descriptor
 fields a union of a value and an unknown, so a `null` is no longer how an absence
 is stated. Version `7` replaced each finding's `fix` with `remediation`, so a
 change whose target npm withheld is its own state rather than a fix with two null
-fields. Each change moved the version, and a payload from an earlier version is
-refused by name rather than read as if it carried the new shape. The versions a
-payload mentions are compared below.
+fields. Version `8` added `context`, so a payload that states nothing about the
+audit's coverage is refused rather than read as an audit that covered everything.
+Each change moved the version, and a payload from an earlier version is refused by
+name rather than read as if it carried the new shape. The versions a payload
+mentions are compared below.
 
 The page requires an exact match on `schemaVersion`. A different value, a
 missing value, or a value of another type is a compatibility failure. The page
@@ -219,6 +247,32 @@ shows `not supplied` followed by the reason:
 ```
 
 A file's modification time is not a creation time and is never used in its place.
+
+### `context`
+
+`context` is the context artifact this payload was built from, carried whole, or
+`null` when none was supplied. The two are different claims: `null` means no
+artifact was given, while a context field whose value is an unknown means the
+artifact exists and says what it could not state.
+
+Every metadata field is required and may be an unknown with a reason:
+
+| Field               | Meaning                                                                |
+| ------------------- | ---------------------------------------------------------------------- |
+| `schemaVersion`     | The context artifact's own version. `1` is the only version read.      |
+| `reportDigest`      | The report the artifact is about. Checked against the report's digest. |
+| `producer`          | The program and version that wrote the artifact.                       |
+| `createdAt`         | When the artifact was written, which is not when the audit ran.        |
+| `auditTime`         | When the audit finished, or an unknown saying why not.                 |
+| `dependencyScope`   | `all`, `production`, or `development`, or an unknown saying why not.   |
+| `severityThreshold` | The level the audit was asked to report at, or an unknown.             |
+| `npmVersion`        | The npm version the audit ran under, or an unknown.                    |
+| `nodeVersion`       | The Node version the audit ran under, or an unknown.                   |
+| `projectLabel`      | A label for the project. Never a path.                                 |
+
+A field that is absent, `null`, or an unknown with an empty reason fails to
+decode. The artifact must choose: a producer that did not know says so, and a
+producer that did not think about the question cannot leave it out.
 
 ### Evidence origins and unknowns
 

@@ -40,6 +40,7 @@ const timestamps = {
 
 const payload: Payload = {
   schemaVersion: PAYLOAD_SCHEMA_VERSION,
+  context: null,
   timestamps,
   sources: [
     {
@@ -86,6 +87,7 @@ describe("payload schema", () => {
     const result = PayloadSchema.safeParse({
       schemaVersion: PAYLOAD_SCHEMA_VERSION,
       sources: payload.sources,
+      context: null,
       timestamps,
       metadata,
       findings: [],
@@ -119,7 +121,7 @@ describe("payload schema", () => {
   });
 
   it("requires the current payload version", () => {
-    expect(PAYLOAD_SCHEMA_VERSION).toBe(7);
+    expect(PAYLOAD_SCHEMA_VERSION).toBe(8);
     expect(PayloadSchema.safeParse(payload).success).toBe(true);
 
     const { schemaVersion: _omitted, ...withoutVersion } = payload;
@@ -197,7 +199,10 @@ describe("decodePayload", () => {
   });
 
   it("never returns a payload alongside a version failure", () => {
-    const result = decodePayload({ ...payload, schemaVersion: 8 });
+    const result = decodePayload({
+      ...payload,
+      schemaVersion: PAYLOAD_SCHEMA_VERSION + 1,
+    });
 
     expect(result).not.toHaveProperty("payload");
     expect(result.success).toBe(false);
@@ -329,6 +334,7 @@ describe("decodePayload", () => {
     const failure = failureOf({
       schemaVersion: PAYLOAD_SCHEMA_VERSION,
       sources: payload.sources,
+      context: null,
       timestamps,
       metadata: {},
       findings: [],

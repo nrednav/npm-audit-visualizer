@@ -42,6 +42,7 @@ const payloadOf = (report: AuditReport, now: () => Date = () => NOW) =>
   buildPayload(report, [sourceOfFile("report.json", DIGEST)], {
     observedAt: { unknown: "nothing was observed" },
     now,
+    context: null,
   });
 
 describe("the remediation matrix", () => {

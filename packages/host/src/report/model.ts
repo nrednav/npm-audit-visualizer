@@ -1,6 +1,7 @@
 import {
   type Advisory,
   type AuditReport,
+  type Context,
   type DependencyGraph,
   type Finding,
   type GraphEdge,
@@ -176,19 +177,26 @@ export const NO_AUDIT_TIME = {
   unknown: "npm audit --json states no creation time",
 } as const;
 
-export type BuildTimes = {
+export type BuildInputs = {
   /** When the tool observed the project, if it observed anything at all. */
   observedAt: Timestamps["observedAt"];
   /** The clock is injected so that a test can fix time and the model stays pure. */
   now: () => Date;
+  /**
+   * A context already bound to this report, or null when none was supplied.
+   * Binding happens before the build, so the payload cannot carry a context
+   * that describes a different report.
+   */
+  context: Context | null;
 };
 
 export const buildPayload = (
   report: AuditReport,
   sources: readonly SourceDescriptor[],
-  times: BuildTimes = {
+  inputs: BuildInputs = {
     observedAt: { unknown: "nothing was observed" },
     now: () => new Date(),
+    context: null,
   },
 ): Payload => {
   const findings = Object.entries(report.vulnerabilities)
@@ -198,10 +206,11 @@ export const buildPayload = (
   return {
     schemaVersion: PAYLOAD_SCHEMA_VERSION,
     sources: [...sources],
+    context: inputs.context,
     timestamps: {
       auditTime: NO_AUDIT_TIME,
-      observedAt: times.observedAt,
-      builtAt: times.now().toISOString(),
+      observedAt: inputs.observedAt,
+      builtAt: inputs.now().toISOString(),
     },
     metadata: report.metadata,
     findings,

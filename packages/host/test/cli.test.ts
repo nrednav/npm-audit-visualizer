@@ -8,6 +8,10 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import {
+  CONTEXT_SCHEMA_VERSION,
+  type Context,
+} from "@npm-audit-visualizer/contract";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { run } from "../src/cli.js";
 import {
@@ -264,6 +268,7 @@ describe("run", () => {
     expect(sink.out.join("\n")).toContain("--no-open");
     expect(sink.out.join("\n")).toContain("current directory");
     expect(sink.out.join("\n")).toContain("--file");
+    expect(sink.out.join("\n")).toContain("--context");
   });
 
   it("prints the reason and fails when the report is missing", async () => {
@@ -389,7 +394,171 @@ describe("run", () => {
   });
 });
 
+describe("a context artifact", () => {
+  it("carries the statements the report leaves out", async () => {
+    const reportPath = fixturePath("few-vulnerabilities-audit-report");
+    const read = await readReport(reportPath);
+
+    if (!read.ok) {
+      throw new Error("the fixture must be a valid report");
+    }
+
+    const contextPath = await writeContext(contextFor(read.digest));
+    const sink = harness();
+    const done = run(
+      [
+        "--file",
+        reportPath,
+        "--context",
+        contextPath,
+        "--port",
+        "0",
+        "--no-open",
+      ],
+      sink.io,
+    );
+
+    const address = await addressOf(sink);
+    const response = await fetch(address + "/report.json");
+    const body = (await response.json()) as {
+      context: { projectLabel: string; dependencyScope: string } | null;
+    };
+
+    expect(body.context?.projectLabel).toBe("checkout-service");
+    // The scope npm was asked for is a statement about the audit, and the page
+    // shows the report's counts beside it rather than instead of it.
+    expect(body.context?.dependencyScope).toBe("production");
+
+    sink.controller.abort();
+    expect(await done).toBe(0);
+  });
+
+  it("refuses a context about another report before it serves anything", async () => {
+    const reportPath = fixturePath("few-vulnerabilities-audit-report");
+    const other = "sha256:" + "5".repeat(64);
+    const contextPath = await writeContext(contextFor(other));
+    const sink = harness();
+    const code = await run(
+      [
+        "--file",
+        reportPath,
+        "--context",
+        contextPath,
+        "--port",
+        "0",
+        "--no-open",
+      ],
+      sink.io,
+    );
+
+    expect(code).toBe(1);
+    expect(sink.out).toEqual([]);
+
+    const sentence = sink.err.join("\n");
+
+    expect(sentence).toContain(other);
+    expect(sentence).toContain("is refused rather than attached");
+  });
+
+  it("refuses a context file that is not there", async () => {
+    const reportPath = fixturePath("few-vulnerabilities-audit-report");
+    const sink = harness();
+    const code = await run(
+      [
+        "--file",
+        reportPath,
+        "--context",
+        path.join(tmpdir(), "nav-absent-context.json"),
+        "--port",
+        "0",
+        "--no-open",
+      ],
+      sink.io,
+    );
+
+    expect(code).toBe(1);
+    expect(sink.out).toEqual([]);
+    expect(sink.err.join("\n")).toContain("--context");
+  });
+
+  it("binds a context to the report an automatic audit produced", async () => {
+    const digest = "sha256:" + "6".repeat(64);
+    const contextPath = await writeContext(contextFor(digest));
+    const sink = harness(
+      undefined,
+      auditReturning({
+        ok: true,
+        report: await fixtureReport(),
+        digest,
+        observedAt: "2026-11-26T03:29:00Z",
+      }),
+    );
+    const done = run(
+      ["--context", contextPath, "--port", "0", "--no-open"],
+      sink.io,
+    );
+
+    const address = await addressOf(sink);
+    const response = await fetch(address + "/report.json");
+    const body = (await response.json()) as {
+      context: { projectLabel: string } | null;
+    };
+
+    expect(body.context?.projectLabel).toBe("checkout-service");
+
+    sink.controller.abort();
+    expect(await done).toBe(0);
+  });
+
+  it("serves no context when none was supplied", async () => {
+    const sink = harness();
+    const done = run(
+      [
+        "--file",
+        fixturePath("few-vulnerabilities-audit-report"),
+        "--port",
+        "0",
+        "--no-open",
+      ],
+      sink.io,
+    );
+
+    const address = await addressOf(sink);
+    const response = await fetch(address + "/report.json");
+    const body = (await response.json()) as { context: unknown };
+
+    expect(body.context).toBeNull();
+
+    sink.controller.abort();
+    expect(await done).toBe(0);
+  });
+});
+
 const temporaryDirectories: string[] = [];
+
+const writeContext = async (
+  body: Context | Record<string, unknown>,
+): Promise<string> => {
+  const directory = await mkdtemp(path.join(tmpdir(), "nav-context-"));
+  temporaryDirectories.push(directory);
+  const filePath = path.join(directory, "context.json");
+  await writeFile(filePath, JSON.stringify(body), "utf8");
+
+  return filePath;
+};
+
+const contextFor = (reportDigest: string): Context => ({
+  schemaVersion: CONTEXT_SCHEMA_VERSION,
+  reportDigest,
+  producer: { name: "audit-context-writer", version: "0.3.0" },
+  createdAt: "2026-11-27T00:00:00Z",
+  auditTime: "2026-11-27T00:05:00Z",
+  dependencyScope: "production",
+  severityThreshold: "high",
+  npmVersion: "11.21.3",
+  nodeVersion: "26.15.0",
+  projectLabel: "checkout-service",
+});
 
 const writeReport = async (body: string): Promise<string> => {
   const directory = await mkdtemp(path.join(tmpdir(), "nav-report-"));

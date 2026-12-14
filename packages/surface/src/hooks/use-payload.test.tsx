@@ -100,12 +100,7 @@ describe("usePayload", () => {
 
   it("fails when the body does not match the contract, naming what broke", async () => {
     vi.stubGlobal("fetch", async () =>
-      respond({
-        schemaVersion: PAYLOAD_SCHEMA_VERSION,
-        metadata: {},
-        findings: [],
-        graph: { nodes: [], edges: [] },
-      }),
+      respond({ ...parsedReportFixture, metadata: {} }),
     );
 
     const state = await settle();

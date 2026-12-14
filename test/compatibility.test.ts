@@ -4,12 +4,20 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   AuditReportSchema,
+  CONTEXT_SCHEMA_VERSION,
+  type Context,
   decodePayload,
   PAYLOAD_SCHEMA_VERSION,
   PayloadSchema,
   SUPPORTED_AUDIT_REPORT_VERSION,
 } from "@npm-audit-visualizer/contract";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  bindContext,
+  describeContextBindFailure,
+  describeContextReadFailure,
+  readContext,
+} from "../packages/host/src/report/context.js";
 import {
   describeReadFailure,
   readReport,
@@ -48,7 +56,8 @@ describe("the policy page names every artifact and every refusal", () => {
       expect(text).toContain(artifact);
     }
     expect(text).toMatch(/Refused at read time with `unsupported-version`/);
-    expect(text).toMatch(/Policy, not behaviour/);
+    expect(text).not.toMatch(/Policy, not behaviour/);
+    expect(text).toMatch(/Optional, and only by explicit path/);
   });
 
   it("names every refusal kind the code can return", async () => {
@@ -60,6 +69,8 @@ describe("the policy page names every artifact and every refusal", () => {
       "unsupported-version",
       "not-json",
       "not-a-report",
+      "not-a-context",
+      "digest-mismatch",
     ]) {
       expect(text).toContain(`\`${kind}\``);
     }
@@ -78,7 +89,7 @@ describe("the policy page names every artifact and every refusal", () => {
     const text = await policy();
 
     expect(text).toMatch(/recorded, not compared/);
-    expect(text).toMatch(/No companion artifact exists/);
+    expect(text).toMatch(/The page does not yet show what the context states/);
   });
 });
 
@@ -228,6 +239,109 @@ describe("the page is bound to the code, not to prose", () => {
     expect(PayloadSchema.safeParse({ ...current, sources: [] }).success).toBe(
       false,
     );
+  });
+});
+
+const DIGEST = `sha256:${"7".repeat(64)}`;
+
+const contextFor = (reportDigest: string): Context => ({
+  schemaVersion: CONTEXT_SCHEMA_VERSION,
+  reportDigest,
+  producer: { name: "audit-context-writer", version: "0.3.0" },
+  createdAt: "2026-11-27T00:00:00Z",
+  auditTime: "2026-11-27T00:05:00Z",
+  dependencyScope: "production",
+  severityThreshold: "high",
+  npmVersion: "11.21.3",
+  nodeVersion: "26.15.0",
+  projectLabel: "checkout-service",
+});
+
+const writeContext = async (name: string, body: unknown): Promise<string> => {
+  const filePath = path.join(workspace, name);
+
+  await writeFile(filePath, JSON.stringify(body), "utf8");
+
+  return filePath;
+};
+
+describe("a context is admitted only for the report it names", () => {
+  it("admits a context written for this report", async () => {
+    const filePath = await writeContext("context.json", contextFor(DIGEST));
+    const read = await readContext(filePath);
+
+    expect(read.ok).toBe(true);
+
+    if (!read.ok) return;
+
+    const bound = bindContext(read.context, filePath, DIGEST);
+
+    expect(bound.ok).toBe(true);
+  });
+
+  it("refuses a context from a later version, naming both versions", async () => {
+    const filePath = await writeContext("later.json", {
+      ...contextFor(DIGEST),
+      schemaVersion: CONTEXT_SCHEMA_VERSION + 1,
+    });
+    const read = await readContext(filePath);
+
+    expect(read.ok).toBe(false);
+
+    if (read.ok) return;
+
+    expect(read.failure.kind).toBe("unsupported-version");
+
+    const sentence = describeContextReadFailure(read.failure);
+
+    expect(sentence).toContain(String(CONTEXT_SCHEMA_VERSION + 1));
+    expect(sentence).toContain(String(CONTEXT_SCHEMA_VERSION));
+  });
+
+  it("refuses a context that is not a context, naming the paths", async () => {
+    const filePath = await writeContext("broken.json", {
+      schemaVersion: CONTEXT_SCHEMA_VERSION,
+    });
+    const read = await readContext(filePath);
+
+    expect(read.ok).toBe(false);
+
+    if (read.ok) return;
+
+    expect(read.failure.kind).toBe("not-a-context");
+    expect(
+      read.failure.kind === "not-a-context" ? read.failure.paths : [],
+    ).not.toHaveLength(0);
+  });
+
+  it("refuses a context that is not JSON, with the shared file sentence", async () => {
+    const filePath = path.join(workspace, "not-json-context.json");
+
+    await writeFile(filePath, "{ nope", "utf8");
+
+    const read = await readContext(filePath);
+
+    expect(read.ok).toBe(false);
+    expect(read.ok ? "" : read.failure.kind).toBe("not-json");
+    expect(read.ok ? "" : describeContextReadFailure(read.failure)).toContain(
+      filePath,
+    );
+  });
+
+  it("refuses a context about another report, naming both digests", async () => {
+    const other = `sha256:${"8".repeat(64)}`;
+    const bound = bindContext(contextFor(other), "audit-context.json", DIGEST);
+
+    expect(bound.ok).toBe(false);
+
+    if (bound.ok) return;
+
+    expect(bound.failure.kind).toBe("digest-mismatch");
+
+    const sentence = describeContextBindFailure(bound.failure);
+
+    expect(sentence).toContain(other);
+    expect(sentence).toContain(DIGEST);
   });
 });
 

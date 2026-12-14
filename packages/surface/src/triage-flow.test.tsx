@@ -36,6 +36,7 @@ const baseMetadata = {
 
 const mixedPayload: Payload = {
   schemaVersion: PAYLOAD_SCHEMA_VERSION,
+  context: null,
   timestamps: {
     auditTime: { unknown: "npm audit --json states no creation time" },
     observedAt: { unknown: "nothing was observed" },

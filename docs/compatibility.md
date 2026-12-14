@@ -6,40 +6,45 @@ the behaviour fails the page rather than leaving it wrong.
 
 ## The version axes
 
-Four numbers exist and they answer different questions. None can stand in for
+Five numbers exist and they answer different questions. None can stand in for
 another.
 
 | Number                    | Lives in               | Answers                                          | Compared against                     |
 | ------------------------- | ---------------------- | ------------------------------------------------ | ------------------------------------ |
 | payload `schemaVersion`   | the payload, top level | which payload shape the page can read            | `PAYLOAD_SCHEMA_VERSION` in Contract |
 | `sources[].schemaVersion` | a source descriptor    | which version the artifact declared about itself | nothing; recorded, not compared      |
+| context `schemaVersion`   | a context artifact     | which context shape the producer wrote           | `CONTEXT_SCHEMA_VERSION` in Contract |
 | `auditReportVersion`      | the raw npm report     | which npm report shape the Host accepted         | `SUPPORTED_AUDIT_REPORT_VERSION`     |
 | package version           | `package.json`         | which release of the command you installed       | nothing at runtime                   |
 
 ## Artifacts
 
-| Artifact            | Required                                           | Version mismatch                                                                                                                            | Shape mismatch                                                                                                               |
-| ------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| npm audit report    | Required. The payload has no valid form without it | Refused at read time with `unsupported-version`, naming the file, the version it holds, and the version this tool reads                     | Refused at read time with `not-json` or `not-a-report`, naming the source and the paths that could not be read               |
-| Companion artifacts | None exists yet                                    | Policy, not behaviour: a companion whose declared schema version this tool does not support is refused by name, and is never read partially | Policy, not behaviour: a companion that does not match its schema is refused by name, and never fills a field with a default |
+| Artifact            | Required                                           | Version mismatch                                                                                                        | Shape mismatch                                                                                                  |
+| ------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| npm audit report    | Required. The payload has no valid form without it | Refused at read time with `unsupported-version`, naming the file, the version it holds, and the version this tool reads | Refused at read time with `not-json` or `not-a-report`, naming the source and the paths that could not be read  |
+| Companion artifacts | Optional, and only by explicit path: `--context`   | Refused at read time with `unsupported-version`, naming the file, the version it holds, and the version this tool reads | Refused at read time with `not-json` or `not-a-context`, naming the source and the paths that could not be read |
 
-**Nothing is optional today except what does not exist.** A payload carries at least
-one source descriptor, and its only kind is the audit report. The companion row is
-written now because the first companion, when it arrives, must not be admitted
-under a rule someone invents at that moment.
+**Optional means absent, never defaulted.** A payload carries at least one source
+descriptor, and its only kind is the audit report. One companion kind exists today,
+the context artifact. It is admitted only when a path names it and its stated report
+digest matches the report this run read or produced; a mismatch is refused with
+`digest-mismatch`. A companion is never discovered beside a report by its name,
+because a file that happens to sit nearby is not evidence about that report.
 
 ## What a refusal names
 
 Every refusal names both sides of the comparison. A refusal that says only
 "invalid" leaves the reader to guess which side is wrong.
 
-| Refusal                              | Kind                  | Names                                      |
-| ------------------------------------ | --------------------- | ------------------------------------------ |
-| Payload version mismatch             | `version`             | `received` and `supported`                 |
-| Payload shape mismatch               | `shape`               | the `paths` that could not be read         |
-| Unsupported report version           | `unsupported-version` | `source`, `found`, and `supported`         |
-| A report that is not JSON            | `not-json`            | `source` and the parse `reason`            |
-| A report that is not an audit report | `not-a-report`        | `source` and the `paths` that were missing |
+| Refusal                              | Kind                  | Names                                                       |
+| ------------------------------------ | --------------------- | ----------------------------------------------------------- |
+| Payload version mismatch             | `version`             | `received` and `supported`                                  |
+| Payload shape mismatch               | `shape`               | the `paths` that could not be read                          |
+| Unsupported report version           | `unsupported-version` | `source`, `found`, and `supported`                          |
+| A report that is not JSON            | `not-json`            | `source` and the parse `reason`                             |
+| A report that is not an audit report | `not-a-report`        | `source` and the `paths` that were missing                  |
+| A context that is not a context      | `not-a-context`       | `source` and the `paths` that were missing                  |
+| A context about another report       | `digest-mismatch`     | `source`, the digest it `stated`, and the digest it `found` |
 
 A payload that fails compatibility is never rendered as a report. The page has
 three states and no fourth: loading, failed, and loaded. A version failure, a shape
@@ -75,9 +80,10 @@ invites the reader to assume the rest.
    kind, and its version is already checked by the parser against
    `SUPPORTED_AUDIT_REPORT_VERSION`. Comparing this field as well would refuse
    nothing today and would imply a check that no artifact needs yet.
-2. **No companion artifact exists.** Its row above is a policy for the first one,
-   not a description of behaviour. When a companion arrives, its admission rule must
-   be implemented before that row can be read as a promise.
+2. **The page does not yet show what the context states.** The artifact is
+   admitted, checked, and carried in the payload, but the scope, threshold, and
+   times it names are not rendered in place of the report's own counts. Until they
+   are, a reader sees the audit's numbers without its stated coverage.
 
 ## When this page changes
 

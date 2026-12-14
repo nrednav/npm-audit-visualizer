@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ContextSchema } from "./context.js";
 import { DerivationSchema } from "./evidence.js";
 import { RemediationSchema } from "./remediation.js";
 import { AdvisorySchema, MetadataSchema } from "./report.js";
@@ -74,8 +75,10 @@ export type DependencyGraph = z.infer<typeof DependencyGraphSchema>;
  * refused rather than read as a report whose times are all one unnamed instant.
  * 7 replaced each finding's `fix` with `remediation`, so a version-6 payload is
  * refused rather than read as a state this contract cannot name.
+ * 8 added `context`, so a version-7 payload is refused rather than read as an
+ * audit whose coverage is unstated everywhere the reader looks.
  */
-export const PAYLOAD_SCHEMA_VERSION = 7;
+export const PAYLOAD_SCHEMA_VERSION = 8;
 
 export const PayloadSchema = z.object({
   schemaVersion: z.literal(PAYLOAD_SCHEMA_VERSION),
@@ -85,6 +88,13 @@ export const PayloadSchema = z.object({
    * field exists to remove.
    */
   sources: z.array(SourceDescriptorSchema).min(1),
+  /**
+   * What the audit said it covered, or null when no context artifact was
+   * supplied. The null is an absence of an artifact, which is a different claim
+   * from a context whose fields are unknown: that artifact exists and says what
+   * it could not state.
+   */
+  context: ContextSchema.nullable(),
   timestamps: TimestampsSchema,
   metadata: MetadataSchema,
   findings: z.array(FindingSchema),

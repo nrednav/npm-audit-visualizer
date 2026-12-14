@@ -1,10 +1,17 @@
 import { parseArgs } from "node:util";
 import type {
   AuditReport,
+  Context,
   SourceDescriptor,
   Timestamps,
 } from "@npm-audit-visualizer/contract";
 import { type AuditResult, describeAuditFailure } from "./report/audit.js";
+import {
+  bindContext,
+  describeContextBindFailure,
+  describeContextReadFailure,
+  readContext,
+} from "./report/context.js";
 import { buildPayload } from "./report/model.js";
 import { describeReadFailure, readReport } from "./report/read.js";
 import { sourceOfAudit, sourceOfFile } from "./report/source.js";
@@ -16,13 +23,16 @@ export const PORT_ATTEMPTS = 10;
 const USAGE = `npm-audit-visualizer — audit the current project and read the report in a local page
 
 Usage
-  npm-audit-visualizer [--file <report.json>]
+  npm-audit-visualizer [--file <report.json>] [--context <context.json>]
 
 Runs "npm audit --json" in the current directory, then serves the findings.
 
 Options
   -f, --file <path>   Read a report written by "npm audit --json" instead of
                       running an audit in the current directory.
+  -c, --context <path>
+                      Read a context artifact that states what the audit
+                      covered. It is admitted only when it names this report.
   -p, --port <number> First port to try, 0 for any free port. Default ${DEFAULT_PORT}.
       --no-open       Serve the page without opening a browser.
   -d, --debug         Print the stages the run goes through.
@@ -47,6 +57,7 @@ export type CliIo = {
 
 type Options = {
   file: string | null;
+  context: string | null;
   port: number;
   open: boolean;
   debug: boolean;
@@ -72,6 +83,7 @@ const parsePort = (raw: string): number | null => {
 const parse = (argv: string[]): Intent => {
   let values: {
     file?: string;
+    context?: string;
     port?: string;
     open?: boolean;
     "no-open"?: boolean;
@@ -86,6 +98,7 @@ const parse = (argv: string[]): Intent => {
       allowPositionals: true,
       options: {
         file: { type: "string", short: "f" },
+        context: { type: "string", short: "c" },
         port: { type: "string", short: "p" },
         open: { type: "boolean" },
         "no-open": { type: "boolean" },
@@ -131,6 +144,10 @@ const parse = (argv: string[]): Intent => {
         values.file === undefined || values.file.trim() === ""
           ? null
           : values.file,
+      context:
+        values.context === undefined || values.context.trim() === ""
+          ? null
+          : values.context,
       port,
       open: values.open !== false && values["no-open"] !== true,
       debug: values.debug === true,
@@ -156,6 +173,8 @@ export const run = async (argv: string[], io: CliIo): Promise<number> => {
   const { options } = intent;
   let report: AuditReport;
   let sources: SourceDescriptor[];
+  /** The bytes this run read or produced, which a context must name to be admitted. */
+  let reportDigest: string;
   /** Only the automatic audit observes anything, so a file read leaves this unset. */
   let observedAt: Timestamps["observedAt"] | undefined;
 
@@ -173,6 +192,7 @@ export const run = async (argv: string[], io: CliIo): Promise<number> => {
     }
 
     report = audited.report;
+    reportDigest = audited.digest;
     sources = [sourceOfAudit(audited.digest)];
     observedAt = audited.observedAt;
   } else {
@@ -188,7 +208,32 @@ export const run = async (argv: string[], io: CliIo): Promise<number> => {
     }
 
     report = read.report;
+    reportDigest = read.digest;
     sources = [sourceOfFile(options.file, read.digest)];
+  }
+
+  let context: Context | null = null;
+
+  if (options.context !== null) {
+    if (options.debug) {
+      io.out(`Reading ${options.context}`);
+    }
+
+    const admitted = await readContext(options.context);
+
+    if (!admitted.ok) {
+      io.err(describeContextReadFailure(admitted.failure));
+      return 1;
+    }
+
+    const bound = bindContext(admitted.context, options.context, reportDigest);
+
+    if (!bound.ok) {
+      io.err(describeContextBindFailure(bound.failure));
+      return 1;
+    }
+
+    context = bound.context;
   }
 
   const payload = buildPayload(report, sources, {
@@ -196,6 +241,7 @@ export const run = async (argv: string[], io: CliIo): Promise<number> => {
       unknown: "the report was read from a file, so this tool observed nothing",
     },
     now: io.now,
+    context,
   });
 
   if (options.debug) {
