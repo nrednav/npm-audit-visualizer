@@ -1,4 +1,15 @@
 export {
+  CONTEXT_SCHEMA_VERSION,
+  type Context,
+  type ContextDecodeFailure,
+  type ContextDecodeResult,
+  ContextSchema,
+  DEPENDENCY_SCOPES,
+  type DependencyScope,
+  DependencyScopeSchema,
+  decodeContext,
+} from "./context.js";
+export {
   EVIDENCE_ORIGINS,
   type EvidenceOrigin,
   EvidenceOriginSchema,
