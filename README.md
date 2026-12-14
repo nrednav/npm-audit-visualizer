@@ -92,7 +92,9 @@ For a guided walk through reading and acting on a report, see
 defaults, exit codes, routes, and the payload schema, see the
 [CLI and payload reference](docs/cli-reference.md). For which artifact versions
 are accepted, what a refusal names, and what an unknown value means, see the
-[compatibility rules](docs/compatibility.md).
+[compatibility rules](docs/compatibility.md). To have your own pipeline write the
+context that tells the page what the audit covered, see
+[Writing an audit context](docs/audit-context.md).
 
 ## Documentation
 
@@ -102,6 +104,7 @@ are accepted, what a refusal names, and what an unknown value means, see the
 | [Vocabulary](docs/vocabulary.md)                                | you need the exact sense of a word used in the interface           |
 | [CLI and payload reference](docs/cli-reference.md)              | you need an option default, an exit code, a route, or a field type |
 | [Compatibility rules](docs/compatibility.md)                    | you need to know what this tool accepts, what it refuses, and why  |
+| [Writing an audit context](docs/audit-context.md)               | you want your pipeline to state what an audit covered and when     |
 | [Changelog](CHANGELOG.md)                                       | you want to know what changed between versions                     |
 
 ## About

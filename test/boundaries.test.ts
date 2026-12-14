@@ -429,3 +429,36 @@ describe("the payload contract is documented where a reader looks", () => {
     expect(text).toMatch(/inherit the report's\s+`reported` origin/);
   });
 });
+
+describe("the context guide says how another tool writes one", () => {
+  const guide = (): string =>
+    readFileSync(path.join(repoRoot, "docs/audit-context.md"), "utf8");
+
+  it("states that this tool does not run the audit to obtain the context", () => {
+    expect(guide()).toMatch(/never runs/);
+    expect(guide()).toMatch(/your pipeline/i);
+  });
+
+  it("states the digest encoding exactly, and that bytes are hashed", () => {
+    expect(guide()).toMatch(/SHA-256 of the report file's bytes/);
+    expect(guide()).toMatch(/lowercase hexadecimal/);
+    expect(guide()).toMatch(/`sha256:` prefix/);
+    expect(guide()).toMatch(/Hash the bytes, not the parsed object/);
+  });
+
+  it("states that a companion is never found beside a report", () => {
+    expect(guide()).toMatch(/No context is ever discovered by name/);
+    expect(guide()).toMatch(/the only way in is a\s+path you name/);
+  });
+
+  it("states that a field the producer did not consider fails to decode", () => {
+    expect(guide()).toMatch(/An absent field, a `null`/);
+    expect(guide()).toMatch(/fail to decode/);
+    expect(guide()).toMatch(/must say so/);
+  });
+
+  it("states that the page never renders a context in place of the evidence", () => {
+    expect(guide()).toMatch(/never renders a context in place of the evidence/);
+    expect(guide()).toMatch(/counts always come from the\s+findings/);
+  });
+});
