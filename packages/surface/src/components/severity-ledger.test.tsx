@@ -41,6 +41,51 @@ describe("SeverityLedger", () => {
     ).toBeVisible();
   });
 
+  it("keeps the report's numbers when a filter is on, so a filter never rewrites the audit", () => {
+    const { unmount } = render(
+      <SeverityLedger
+        findings={payload.findings}
+        selected={null}
+        onSelect={() => undefined}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: /moderate: 3 findings/i }),
+    ).toBeVisible();
+    unmount();
+
+    render(
+      <SeverityLedger
+        findings={payload.findings}
+        selected="moderate"
+        onSelect={() => undefined}
+      />,
+    );
+
+    // Selecting a level changes what the explorer draws, not what npm reported.
+    expect(
+      screen.getByRole("button", { name: /moderate: 3 findings/i }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /critical: 0 findings/i }),
+    ).toBeVisible();
+  });
+
+  it("says what a zero means, because a level with none is not a level with nothing wrong", () => {
+    render(
+      <SeverityLedger
+        findings={payload.findings}
+        selected={null}
+        onSelect={() => undefined}
+      />,
+    );
+
+    expect(
+      screen.getByText(/a zero means npm reported none at that level/i),
+    ).toBeVisible();
+  });
+
   it("reports the selected severity when a level is chosen", async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();

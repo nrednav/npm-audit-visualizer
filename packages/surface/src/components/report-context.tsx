@@ -1,6 +1,5 @@
 import {
   type Context,
-  type DependencyScope,
   isUnknown,
   type Payload,
   type Severity,
@@ -8,6 +7,7 @@ import {
   type Timestamp,
   type Unknown,
 } from "@npm-audit-visualizer/contract";
+import { scopeLimits } from "src/components/audit-scope";
 
 const DIGEST_PREFIX_LENGTH = 12;
 
@@ -16,12 +16,6 @@ type ReportContextProps = {
   sources: Payload["sources"];
   context: Payload["context"];
   timestamps: Payload["timestamps"];
-};
-
-const SCOPE_TEXT: Record<DependencyScope, string> = {
-  all: "all dependencies",
-  production: "production dependencies only",
-  development: "development dependencies only",
 };
 
 const severityText = (severity: Severity): string =>
@@ -37,7 +31,7 @@ const severityText = (severity: Severity): string =>
 const coverageText = (context: Context): string => {
   const scope = isUnknown(context.dependencyScope)
     ? `scope not supplied (${context.dependencyScope.unknown})`
-    : SCOPE_TEXT[context.dependencyScope];
+    : scopeLimits(context.dependencyScope);
   const threshold = isUnknown(context.severityThreshold)
     ? `severity threshold not supplied (${context.severityThreshold.unknown})`
     : severityText(context.severityThreshold);

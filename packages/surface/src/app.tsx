@@ -42,6 +42,9 @@ const AuditWorkspace = () => {
           counts={counts}
           severityCounts={severityCounts}
           fixableCount={fixableCount}
+          scope={
+            payload.context === null ? null : payload.context.dependencyScope
+          }
         />
 
         <SeverityLedger

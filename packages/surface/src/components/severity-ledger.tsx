@@ -30,7 +30,7 @@ const SeverityLedger = (props: SeverityLedgerProps) => {
           </h2>
           <p className="mt-1 max-w-[52ch] text-sm text-ink-muted">
             The five levels order the list by default. They do not rank project
-            risk.
+            risk, and a zero means npm reported none at that level.
           </p>
         </div>
         <p className="text-sm text-ink-muted">

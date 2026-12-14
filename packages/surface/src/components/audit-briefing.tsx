@@ -1,3 +1,5 @@
+import type { DependencyScope, Unknown } from "@npm-audit-visualizer/contract";
+import { scopeNoun } from "src/components/audit-scope";
 import { TRIAGE_DEFAULT, TRIAGE_NO_ACTION } from "src/components/guidance";
 import { ArrowRightIcon } from "src/components/icons";
 import type { ReportCounts } from "src/components/report-counts";
@@ -7,10 +9,25 @@ type AuditBriefingProps = {
   counts: ReportCounts;
   severityCounts: Record<string, number>;
   fixableCount: number;
+  /** The audit's own dependency scope, or null when no context stated one. */
+  scope: DependencyScope | Unknown | null;
+};
+
+/**
+ * A zero total is a claim about the audit, and the audit covered something. When
+ * the artifact stated what that was, the headline names it, so an empty
+ * production-only report cannot read as an empty project.
+ */
+const emptyHeadline = (scope: AuditBriefingProps["scope"]): string => {
+  if (scope === null || typeof scope !== "string") {
+    return "This audit report lists no vulnerabilities.";
+  }
+
+  return `This audit report lists no vulnerabilities among the ${scopeNoun(scope)} it covered.`;
 };
 
 const AuditBriefing = (props: AuditBriefingProps) => {
-  const { counts, severityCounts, fixableCount } = props;
+  const { counts, severityCounts, fixableCount, scope } = props;
   const actionRequired = severityCounts.critical + severityCounts.high;
   const total = counts.findings;
 
@@ -28,7 +45,7 @@ const AuditBriefing = (props: AuditBriefingProps) => {
             className="mt-3 max-w-[18ch] text-[2.25rem] font-semibold leading-[1.02] tracking-[-0.045em] lg:text-[3.375rem]"
           >
             {total === 0
-              ? "This audit report lists no vulnerabilities."
+              ? emptyHeadline(scope)
               : `${total.toLocaleString("en-US")} ${
                   total === 1 ? "finding" : "findings"
                 } reported.`}
