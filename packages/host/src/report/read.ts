@@ -6,10 +6,18 @@ import {
 } from "@npm-audit-visualizer/contract";
 import { digestOf } from "./identity.js";
 
-export type ReadFailure =
+/**
+ * The failures any artifact read from a file can meet before its own shape is
+ * considered. Every reader shares this set, so a missing file or unreadable
+ * JSON is described the same way whichever artifact was asked for.
+ */
+export type FileReadFailure =
   | { kind: "missing"; source: string }
   | { kind: "unreadable"; source: string; reason: string }
-  | { kind: "not-json"; source: string; reason: string }
+  | { kind: "not-json"; source: string; reason: string };
+
+export type ReadFailure =
+  | FileReadFailure
   | { kind: "not-a-report"; source: string; paths: string[] }
   | {
       kind: "unsupported-version";
@@ -22,6 +30,10 @@ export type ParseFailure = Extract<
   ReadFailure,
   { kind: "not-json" | "not-a-report" | "unsupported-version" }
 >;
+
+export type JsonFileResult =
+  | { ok: true; raw: unknown; digest: string }
+  | { ok: false; failure: FileReadFailure };
 
 export type ParseResult =
   | { ok: true; report: AuditReport }
@@ -68,22 +80,26 @@ const describeFileError = (source: string, error: unknown): ReadFailure => {
   };
 };
 
-/**
- * One parser for every report source. File reading and process execution only
- * differ in how they obtain `text`, so validation cannot drift between them.
- */
-export const parseReport = (text: string, source: string): ParseResult => {
-  let raw: unknown;
-
+const parseJson = (
+  text: string,
+  source: string,
+): { ok: true; raw: unknown } | { ok: false; failure: FileReadFailure } => {
   try {
-    raw = JSON.parse(text) as unknown;
+    return { ok: true, raw: JSON.parse(text) as unknown };
   } catch (error) {
     return {
       ok: false,
       failure: { kind: "not-json", source, reason: errorMessage(error) },
     };
   }
+};
 
+/**
+ * The report's own shape, checked after its bytes have been decoded. Both entry
+ * points call this, so a file and a process cannot disagree about what a report
+ * is.
+ */
+const checkReport = (raw: unknown, source: string): ParseResult => {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return {
       ok: false,
@@ -124,10 +140,25 @@ export const parseReport = (text: string, source: string): ParseResult => {
 };
 
 /**
- * The bytes are read once, hashed, and decoded only for the parser. Reading as
- * text first would hash the decoded string, which is not what is on disk.
+ * One parser for every report source. File reading and process execution only
+ * differ in how they obtain the text, so validation cannot drift between them.
  */
-export const readReport = async (filePath: string): Promise<ReadResult> => {
+export const parseReport = (text: string, source: string): ParseResult => {
+  const parsed = parseJson(text, source);
+
+  return parsed.ok ? checkReport(parsed.raw, source) : parsed;
+};
+
+/**
+ * The bytes are read once, hashed, and decoded only to be parsed. Reading as
+ * text first would hash the decoded string, which is not what is on disk.
+ *
+ * The digest is returned beside the parsed value rather than inside it, because
+ * the digest belongs to the bytes and the parse does not.
+ */
+export const readJsonFile = async (
+  filePath: string,
+): Promise<JsonFileResult> => {
   let bytes: Uint8Array;
 
   try {
@@ -136,9 +167,23 @@ export const readReport = async (filePath: string): Promise<ReadResult> => {
     return { ok: false, failure: describeFileError(filePath, error) };
   }
 
-  const parsed = parseReport(Buffer.from(bytes).toString("utf8"), filePath);
+  const parsed = parseJson(Buffer.from(bytes).toString("utf8"), filePath);
 
-  return parsed.ok ? { ...parsed, digest: digestOf(bytes) } : parsed;
+  return parsed.ok
+    ? { ok: true, raw: parsed.raw, digest: digestOf(bytes) }
+    : parsed;
+};
+
+export const readReport = async (filePath: string): Promise<ReadResult> => {
+  const file = await readJsonFile(filePath);
+
+  if (!file.ok) {
+    return file;
+  }
+
+  const checked = checkReport(file.raw, filePath);
+
+  return checked.ok ? { ...checked, digest: file.digest } : checked;
 };
 
 /**
