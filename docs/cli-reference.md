@@ -193,8 +193,15 @@ from a file observes nothing, so `observedAt` is unknown and says why.
 **Build time is not the read time.** `builtAt` is when the Host built this payload,
 which is the closest instant the payload can supply to the moment a page received
 it. A page that has been open for a while is older than its own `builtAt`, and no
-age is computed here. The page shows the instant and no adjective, because an
-adjective would be a judgement this tool has no basis for.
+age is ever computed from it. An age computed from the build or observation instant
+would be a statement about this process, dressed as a statement about a project.
+
+**An audit's age names the timestamp it counted from.** When the audit time is
+known, the page prints the instant and then its distance from the moment the page
+rendered: `4 hours since the supplied audit time`. The words carry their own
+origin, so the sentence is about the timestamp and is never proof that the project
+is unchanged. A timestamp in the future is reported as being in the future, not as
+a negative age, and an unknown time produces no age at all.
 
 All three are ISO 8601 with an offset. A local time with no offset cannot be
 compared to another and is refused.

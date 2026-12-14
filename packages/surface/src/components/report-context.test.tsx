@@ -4,7 +4,7 @@ import {
   type Payload,
 } from "@npm-audit-visualizer/contract";
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import ReportContext from "./report-context";
 
 const metadata: Payload["metadata"] = {
@@ -257,6 +257,30 @@ describe("ReportContext times", () => {
     // Neither the page's clock nor a relative age may appear.
     expect(screen.queryByText(/ago|just now|today|minutes?/i)).toBeNull();
     expect(screen.queryByText(/^\d{4}-\d{2}-\d{2}$/)).toBeNull();
+  });
+
+  it("dates the age from the supplied audit time and says so", () => {
+    vi.useFakeTimers({ now: new Date("2026-11-26T06:00:00.000Z") });
+
+    try {
+      renderContext([reportSource], {
+        ...timestamps,
+        auditTime: "2026-11-26T02:00:00.000Z",
+      });
+
+      expect(
+        screen.getByText("4 hours since the supplied audit time"),
+      ).toBeVisible();
+      expect(screen.queryByText(/ago|today|just now/i)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the age out entirely while the audit time is unknown", () => {
+    renderContext([reportSource]);
+
+    expect(screen.queryByText(/since the supplied audit time/)).toBeNull();
   });
 
   it("shows a stated audit time when one is supplied, in its own field", () => {

@@ -7,6 +7,7 @@ import {
   type Timestamp,
   type Unknown,
 } from "@npm-audit-visualizer/contract";
+import { describeAge } from "src/components/audit-age";
 import { scopeLimits } from "src/components/audit-scope";
 
 const DIGEST_PREFIX_LENGTH = 12;
@@ -113,6 +114,9 @@ const digestText = (digest: string): string => {
 
 const ReportContext = (props: ReportContextProps) => {
   const { metadata, sources, context, timestamps } = props;
+  const age = isUnknown(timestamps.auditTime)
+    ? null
+    : describeAge(timestamps.auditTime, new Date());
   const source = reportSource(sources);
   const entries = Object.entries(metadata.dependencies).filter(
     ([key]) => key !== "total",
@@ -198,6 +202,11 @@ const ReportContext = (props: ReportContextProps) => {
           <div className="flex flex-col gap-1">
             <dt className="eyebrow text-ink-muted">Audit time</dt>
             <dd className="text-sm">{timeText(timestamps.auditTime)}</dd>
+            {/* The age names its own origin, so it reads as a statement about
+                the timestamp and never as evidence about the project now. */}
+            {age === null ? null : (
+              <dd className="text-xs text-ink-muted">{age}</dd>
+            )}
           </div>
           <div className="flex flex-col gap-1">
             <dt className="eyebrow text-ink-muted">Observed</dt>

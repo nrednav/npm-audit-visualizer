@@ -354,11 +354,19 @@ describe("the payload contract is documented where a reader looks", () => {
     expect(text).toMatch(/Reading a report\s+from a file observes nothing/);
   });
 
-  it("states that build time is not read time and computes no age", () => {
+  it("states that build time is not read time and no age comes from it", () => {
     const text = reference();
 
     expect(text).toMatch(/Build time is not the read time/);
-    expect(text).toMatch(/no\s+age is computed here/);
+    expect(text).toMatch(/no\s+age is ever computed from it/);
+  });
+
+  it("states that an audit's age names the timestamp it counted from", () => {
+    const text = reference();
+
+    expect(text).toMatch(/age names the timestamp it counted from/);
+    expect(text).toMatch(/since the supplied audit time/);
+    expect(text).toMatch(/never proof that the project\s+is unchanged/);
   });
 
   it("documents the digest field and its exact encoding", () => {
