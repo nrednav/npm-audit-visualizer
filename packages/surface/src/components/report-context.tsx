@@ -27,7 +27,9 @@ const severityText = (severity: Severity): string =>
  * same question as what the audit was asked to look at. One sentence states the
  * second so a development count can never read as part of a production-only
  * audit. Nothing is guessed: a field the artifact could not state is shown with
- * the artifact's own reason.
+ * the artifact's own reason, which is why the sentence is allowed to exceed one
+ * line when a reason is long. The origin sits in a parenthesis so the sentence
+ * ends on its own claim rather than on an orphaned word.
  */
 const coverageText = (context: Context): string => {
   const scope = isUnknown(context.dependencyScope)
@@ -37,7 +39,7 @@ const coverageText = (context: Context): string => {
     ? `severity threshold not supplied (${context.severityThreshold.unknown})`
     : severityText(context.severityThreshold);
 
-  return `Audited: ${scope}, ${threshold}. Stated by the supplied audit context.`;
+  return `Audited: ${scope}, ${threshold} (stated by the audit context).`;
 };
 
 /**
@@ -156,7 +158,7 @@ const ReportContext = (props: ReportContextProps) => {
       {/* No context, no coverage claim: an absent artifact is not an unknown
           fact, and the counts above must not be given a scope nobody stated. */}
       {context === null ? null : (
-        <p className="mt-2 max-w-[68ch] text-sm text-ink-muted">
+        <p className="mt-2 max-w-[96ch] text-pretty text-sm text-ink-muted">
           {coverageText(context)}
         </p>
       )}
@@ -166,18 +168,20 @@ const ReportContext = (props: ReportContextProps) => {
            three columns of structure instead of a seven-row column. */
         <dl className="mt-3 grid gap-x-5 gap-y-3 border-t border-line/60 pt-3 sm:grid-cols-2 lg:grid-cols-3">
           {context === null ? null : (
-            <div className="flex flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1">
               <dt className="eyebrow text-ink-muted">Project</dt>
-              <dd className="max-w-[22ch] truncate text-sm font-semibold">
+              {/* A reason is the one thing a truncated value must never hide:
+                  "not supplied (the producer ..." tells a reader nothing. */}
+              <dd className="break-words text-sm font-semibold">
                 {isUnknown(context.projectLabel)
                   ? `not supplied (${context.projectLabel.unknown})`
                   : context.projectLabel}
               </dd>
             </div>
           )}
-          <div className="flex flex-col gap-1">
+          <div className="flex min-w-0 flex-col gap-1">
             <dt className="eyebrow text-ink-muted">Source</dt>
-            <dd className="max-w-[22ch] truncate text-sm font-semibold">
+            <dd className="break-words text-sm font-semibold">
               {source.label}
             </dd>
           </div>

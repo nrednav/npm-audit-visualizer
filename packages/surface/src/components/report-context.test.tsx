@@ -163,7 +163,7 @@ describe("ReportContext coverage", () => {
 
     expect(
       screen.getByText(
-        "Audited: production dependencies only, high and above. Stated by the supplied audit context.",
+        "Audited: production dependencies only, high and above (stated by the audit context).",
       ),
     ).toBeVisible();
   });
