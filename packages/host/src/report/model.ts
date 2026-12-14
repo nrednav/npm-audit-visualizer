@@ -208,7 +208,13 @@ export const buildPayload = (
     sources: [...sources],
     context: inputs.context,
     timestamps: {
-      auditTime: NO_AUDIT_TIME,
+      /**
+       * The context artifact is the thing whose job is to say when the audit
+       * finished, so its answer, or its reason for having none, is the answer
+       * here. With no context there is nothing but npm's silence.
+       */
+      auditTime:
+        inputs.context === null ? NO_AUDIT_TIME : inputs.context.auditTime,
       observedAt: inputs.observedAt,
       builtAt: inputs.now().toISOString(),
     },

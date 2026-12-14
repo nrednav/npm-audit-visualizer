@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 import {
   type AuditReport,
   AuditReportSchema,
+  CONTEXT_SCHEMA_VERSION,
+  type Context,
   type Finding,
   PAYLOAD_SCHEMA_VERSION,
   type Payload,
@@ -43,6 +45,26 @@ const payloadOf = (report: AuditReport, now: () => Date = () => NOW) =>
     observedAt: { unknown: "nothing was observed" },
     now,
     context: null,
+  });
+
+const CONTEXT: Context = {
+  schemaVersion: CONTEXT_SCHEMA_VERSION,
+  reportDigest: DIGEST,
+  producer: { name: "audit-context-writer", version: "0.3.0" },
+  createdAt: { unknown: "the producer states no creation time" },
+  auditTime: "2026-11-27T00:05:00Z",
+  dependencyScope: "production",
+  severityThreshold: "high",
+  npmVersion: "11.21.3",
+  nodeVersion: "26.15.0",
+  projectLabel: "checkout-service",
+};
+
+const payloadWith = (context: Context): Payload =>
+  buildPayload(ordered, [sourceOfFile("report.json", DIGEST)], {
+    observedAt: { unknown: "nothing was observed" },
+    now: () => NOW,
+    context,
   });
 
 describe("the remediation matrix", () => {
@@ -101,6 +123,38 @@ describe("the remediation matrix", () => {
     );
 
     expect(committed).toEqual(matrix());
+  });
+});
+
+describe("buildPayload takes the audit's time from the artifact that can state it", () => {
+  it("keeps npm's silence when no context was supplied", () => {
+    expect(payloadOf(ordered).timestamps.auditTime).toEqual({
+      unknown: "npm audit --json states no creation time",
+    });
+  });
+
+  it("uses the time the context states", () => {
+    expect(payloadWith(CONTEXT).timestamps.auditTime).toBe(
+      "2026-11-27T00:05:00Z",
+    );
+  });
+
+  it("keeps the context's reason when the context does not know either", () => {
+    const silent = {
+      ...CONTEXT,
+      auditTime: { unknown: "the producer did not record a finish time" },
+    };
+
+    expect(payloadWith(silent).timestamps.auditTime).toEqual({
+      unknown: "the producer did not record a finish time",
+    });
+  });
+
+  it("carries the artifact whole beside the resolved time, so both agree", () => {
+    const payload = payloadWith(CONTEXT);
+
+    expect(payload.context).toEqual(CONTEXT);
+    expect(payload.timestamps.auditTime).toBe(CONTEXT.auditTime);
   });
 });
 

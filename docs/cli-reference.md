@@ -160,12 +160,12 @@ package or rebuilding the workspace.
 The four times a payload can name are four different facts, and each has its own
 field. None is ever shown in place of another.
 
-| Field                   | Meaning                                         | Known today                      |
-| ----------------------- | ----------------------------------------------- | -------------------------------- |
-| `timestamps.auditTime`  | When npm produced the report                    | Never; npm states no time        |
-| `sources[].createdAt`   | When the companion artifact was written         | Never for npm                    |
-| `timestamps.observedAt` | When this tool observed the project or a result | Only when the tool ran the audit |
-| `timestamps.builtAt`    | When this payload was built                     | Always; this process knows       |
+| Field                   | Meaning                                         | Known today                            |
+| ----------------------- | ----------------------------------------------- | -------------------------------------- |
+| `timestamps.auditTime`  | When the audit finished                         | Only when a context artifact states it |
+| `sources[].createdAt`   | When the companion artifact was written         | Never for npm                          |
+| `timestamps.observedAt` | When this tool observed the project or a result | Only when the tool ran the audit       |
+| `timestamps.builtAt`    | When this payload was built                     | Always; this process knows             |
 
 ```json
 "timestamps": {
@@ -175,9 +175,16 @@ field. None is ever shown in place of another.
 }
 ```
 
-**Audit time is never inferred.** npm states no time, so `auditTime` is unknown.
-A file's modification time says when a file was written and is never used. The
-clock says only when this process ran, so it fills `builtAt` and nothing else.
+**Audit time is never inferred.** npm states no time, so with no context artifact
+`auditTime` is unknown. A file's modification time says when a file was written and
+is never used. The clock says only when this process ran, so it fills `builtAt` and
+nothing else.
+
+**A context artifact answers the question, or says why it cannot.** When a context
+is admitted, its `auditTime` becomes this field: the value it states, or the reason
+it states for not knowing. The same fact is then readable in two places for two
+purposes: `context.auditTime` is the artifact's own claim, and `timestamps.auditTime`
+is this payload's resolution of it. They are one fact, and a test holds them equal.
 
 **Observation time exists only where something was observed.** The automatic audit
 observes the caller's project and stamps the instant it finished. Reading a report
@@ -273,6 +280,13 @@ Every metadata field is required and may be an unknown with a reason:
 A field that is absent, `null`, or an unknown with an empty reason fails to
 decode. The artifact must choose: a producer that did not know says so, and a
 producer that did not think about the question cannot leave it out.
+
+The page reads the artifact twice, in the two places the questions are asked. Under
+the dependency counts it states one sentence of coverage: the dependency scope and
+the severity threshold, with the artifact's reason wherever either is unknown. In
+the provenance field it states the project label and the npm and Node versions, and
+the audit time appears in its own field as described above. With no context the page
+makes no coverage claim at all, because an absent artifact is not an unknown fact.
 
 ### Evidence origins and unknowns
 

@@ -345,7 +345,7 @@ describe("the payload contract is documented where a reader looks", () => {
 
     expect(text).toMatch(/Audit time is never inferred/);
     expect(text).toMatch(/modification time says when a file was written/);
-    expect(text).toMatch(/fills `builtAt` and nothing else/);
+    expect(text).toMatch(/fills `builtAt` and\s+nothing else/);
   });
 
   it("states that a file read observes nothing", () => {

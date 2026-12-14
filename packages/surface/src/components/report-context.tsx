@@ -1,6 +1,9 @@
 import {
+  type Context,
+  type DependencyScope,
   isUnknown,
   type Payload,
+  type Severity,
   type SourceDescriptor,
   type Timestamp,
   type Unknown,
@@ -11,7 +14,51 @@ const DIGEST_PREFIX_LENGTH = 12;
 type ReportContextProps = {
   metadata: Payload["metadata"];
   sources: Payload["sources"];
+  context: Payload["context"];
   timestamps: Payload["timestamps"];
+};
+
+const SCOPE_TEXT: Record<DependencyScope, string> = {
+  all: "all dependencies",
+  production: "production dependencies only",
+  development: "development dependencies only",
+};
+
+const severityText = (severity: Severity): string =>
+  severity === "info" ? "every severity level" : `${severity} and above`;
+
+/**
+ * The counts above this line are dependencies by position, which is not the
+ * same question as what the audit was asked to look at. One sentence states the
+ * second so a development count can never read as part of a production-only
+ * audit. Nothing is guessed: a field the artifact could not state is shown with
+ * the artifact's own reason.
+ */
+const coverageText = (context: Context): string => {
+  const scope = isUnknown(context.dependencyScope)
+    ? `scope not supplied (${context.dependencyScope.unknown})`
+    : SCOPE_TEXT[context.dependencyScope];
+  const threshold = isUnknown(context.severityThreshold)
+    ? `severity threshold not supplied (${context.severityThreshold.unknown})`
+    : severityText(context.severityThreshold);
+
+  return `Audited: ${scope}, ${threshold}. Stated by the supplied audit context.`;
+};
+
+/**
+ * The two runtime versions arrive in one artifact and are read together, so they
+ * share one pair. Each half keeps its own statement or its own reason, so a
+ * stated Node version cannot cover for an npm version nobody recorded.
+ */
+const runtimeText = (context: Context): string => {
+  const npm = isUnknown(context.npmVersion)
+    ? `npm not supplied (${context.npmVersion.unknown})`
+    : `npm ${context.npmVersion}`;
+  const node = isUnknown(context.nodeVersion)
+    ? `Node not supplied (${context.nodeVersion.unknown})`
+    : `Node ${context.nodeVersion}`;
+
+  return `${npm}, ${node}`;
 };
 
 /**
@@ -71,7 +118,7 @@ const digestText = (digest: string): string => {
 };
 
 const ReportContext = (props: ReportContextProps) => {
-  const { metadata, sources, timestamps } = props;
+  const { metadata, sources, context, timestamps } = props;
   const source = reportSource(sources);
   const entries = Object.entries(metadata.dependencies).filter(
     ([key]) => key !== "total",
@@ -108,10 +155,28 @@ const ReportContext = (props: ReportContextProps) => {
         </dl>
       </div>
 
+      {/* No context, no coverage claim: an absent artifact is not an unknown
+          fact, and the counts above must not be given a scope nobody stated. */}
+      {context === null ? null : (
+        <p className="mt-2 max-w-[68ch] text-sm text-ink-muted">
+          {coverageText(context)}
+        </p>
+      )}
+
       {source === undefined ? null : (
         /* Seven pairs are read in parallel, not as a sequence, so the field is
            three columns of structure instead of a seven-row column. */
         <dl className="mt-3 grid gap-x-5 gap-y-3 border-t border-line/60 pt-3 sm:grid-cols-2 lg:grid-cols-3">
+          {context === null ? null : (
+            <div className="flex flex-col gap-1">
+              <dt className="eyebrow text-ink-muted">Project</dt>
+              <dd className="max-w-[22ch] truncate text-sm font-semibold">
+                {isUnknown(context.projectLabel)
+                  ? `not supplied (${context.projectLabel.unknown})`
+                  : context.projectLabel}
+              </dd>
+            </div>
+          )}
           <div className="flex flex-col gap-1">
             <dt className="eyebrow text-ink-muted">Source</dt>
             <dd className="max-w-[22ch] truncate text-sm font-semibold">
@@ -148,6 +213,12 @@ const ReportContext = (props: ReportContextProps) => {
             <dt className="eyebrow text-ink-muted">Payload built</dt>
             <dd className="text-sm">{timestamps.builtAt}</dd>
           </div>
+          {context === null ? null : (
+            <div className="flex flex-col gap-1">
+              <dt className="eyebrow text-ink-muted">Runtime</dt>
+              <dd className="text-sm">{runtimeText(context)}</dd>
+            </div>
+          )}
         </dl>
       )}
     </section>

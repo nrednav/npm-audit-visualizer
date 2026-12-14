@@ -53,6 +53,7 @@ const AuditWorkspace = () => {
         <ReportContext
           metadata={payload.metadata}
           sources={payload.sources}
+          context={payload.context}
           timestamps={payload.timestamps}
         />
 

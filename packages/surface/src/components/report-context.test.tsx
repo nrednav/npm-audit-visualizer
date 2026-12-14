@@ -1,4 +1,8 @@
-import type { Payload } from "@npm-audit-visualizer/contract";
+import {
+  CONTEXT_SCHEMA_VERSION,
+  type Context,
+  type Payload,
+} from "@npm-audit-visualizer/contract";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import ReportContext from "./report-context";
@@ -40,12 +44,31 @@ const reportSource: Payload["sources"][number] = {
   digest: `sha256:${"5".repeat(64)}`,
 };
 
+const context: Context = {
+  schemaVersion: CONTEXT_SCHEMA_VERSION,
+  reportDigest: reportSource.digest,
+  producer: { name: "audit-context-writer", version: "0.3.0" },
+  createdAt: { unknown: "the producer states no creation time" },
+  auditTime: "2026-11-26T02:00:00.000Z",
+  dependencyScope: "production",
+  severityThreshold: "high",
+  npmVersion: "11.21.3",
+  nodeVersion: "26.15.0",
+  projectLabel: "checkout-service",
+};
+
 const renderContext = (
   sources: Payload["sources"],
   times: Payload["timestamps"] = timestamps,
+  supplied: Payload["context"] = null,
 ) =>
   render(
-    <ReportContext metadata={metadata} sources={sources} timestamps={times} />,
+    <ReportContext
+      metadata={metadata}
+      sources={sources}
+      context={supplied}
+      timestamps={times}
+    />,
   );
 
 describe("ReportContext", () => {
@@ -120,6 +143,81 @@ describe("ReportContext", () => {
 
     expect(screen.getByText("Report scope")).toBeVisible();
     expect(screen.queryByText("Source")).toBeNull();
+  });
+});
+
+describe("ReportContext coverage", () => {
+  const coverage = (candidate: Context) =>
+    renderContext([reportSource], timestamps, candidate);
+
+  it("claims no coverage at all when no context was supplied", () => {
+    renderContext([reportSource]);
+
+    expect(screen.queryByText(/^Audited:/)).toBeNull();
+    expect(screen.queryByText("Project")).toBeNull();
+    expect(screen.queryByText("Runtime")).toBeNull();
+  });
+
+  it("states what the audit covered, above the counts it bounds", () => {
+    coverage(context);
+
+    expect(
+      screen.getByText(
+        "Audited: production dependencies only, high and above. Stated by the supplied audit context.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("says every level when the threshold was the whole roster", () => {
+    coverage({ ...context, severityThreshold: "info" });
+
+    expect(screen.getByText(/every severity level/)).toBeVisible();
+  });
+
+  it("shows the artifact's reason when it could not state the scope", () => {
+    coverage({
+      ...context,
+      dependencyScope: { unknown: "the producer did not record a scope" },
+      severityThreshold: { unknown: "the producer did not record a level" },
+    });
+
+    const line = screen.getByText(/^Audited:/).textContent ?? "";
+
+    expect(line).toContain(
+      "scope not supplied (the producer did not record a scope)",
+    );
+    expect(line).toContain(
+      "severity threshold not supplied (the producer did not record a level)",
+    );
+  });
+
+  it("keeps each runtime half's own statement, so one cannot cover the other", () => {
+    coverage({
+      ...context,
+      nodeVersion: { unknown: "the producer recorded no Node version" },
+    });
+
+    expect(
+      screen.getByText(
+        "npm 11.21.3, Node not supplied (the producer recorded no Node version)",
+      ),
+    ).toBeVisible();
+  });
+
+  it("names the project, or names the reason it is unnamed", () => {
+    const { unmount } = coverage(context);
+
+    expect(screen.getByText("checkout-service")).toBeVisible();
+    unmount();
+
+    coverage({
+      ...context,
+      projectLabel: { unknown: "the producer recorded no project name" },
+    });
+
+    expect(
+      screen.getByText("not supplied (the producer recorded no project name)"),
+    ).toBeVisible();
   });
 });
 
