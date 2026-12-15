@@ -6,6 +6,91 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.0.0-beta.1] - 2026-12-15
+
+The first beta, and the first release since the published `1.0.0-alpha.7` to
+carry the full evidence model. Optional companion artifacts let a pipeline state
+what an audit covered, which packages are deprecated, which findings are
+accepted, what a remediation attempt observed, and which installed package
+instances a candidate change could affect. Every artifact is optional, bound to
+the exact audit report, and never replaces the audit counts. The payload moves
+from version 7 to version 12. This entry summarizes the changes since
+`1.0.0-alpha.7`. The entries for `1.0.0-alpha.8` through
+`1.0.0-alpha.14` below record the intervening versions in detail.
+
+### Added
+
+- `--context`: an audit context artifact stating the report identity, producer,
+  creation time, audit time, dependency scope, severity threshold, npm and Node
+  versions, and a project label. Every field is required and may be unknown only
+  with a stated reason. A digest mismatch refuses the run before the page is
+  served. The page shows what the audit covered beside the counts it bounds, and
+  the audit's age names the timestamp it measured from.
+- `--lifecycle`: an optional package lifecycle artifact carrying publisher
+  deprecation statements with version ranges, verbatim messages, sources, and
+  observation times. The page shows deprecation beside each finding, expands to
+  the notice and its origin, and adds a Lifecycle filter axis. A package with no
+  record is never shown as maintained.
+- `--exceptions`: an exception register in canonical JSON, with separate
+  adapters for `.nsprc` and `audit-ci` files selected by the supplied file
+  name. The page shows accepted-risk state beside matching findings and a
+  register panel with separate Findings and Records counts, an Attention group,
+  and a contained list of unattached records. Expired, unmatched, and ambiguous
+  records remain visible at rest. `audit-resolve.json` is not supported in this
+  release.
+- `--verification` and `--previous`: a verification artifact recording five
+  separate checks (resolved tree, audit status, tests, diff scope, and operator
+  attribution) and a previous audit report for comparison. The page derives new,
+  persistent, and no-longer-reported findings, shows honest outcome labels, and
+  keeps partial or unavailable evidence visible. A passing check is not shown as
+  proof of safety.
+- `--tree`: a resolved-tree artifact describing installed package instances
+  and their dependency edges from a collector run outside this tool. The page
+  presents the tree as a separate map, bound to the report digest, with visible
+  alignment states, a focused finding view, and candidate override scopes that
+  name affected parents and compatibility unknowns. No override is recommended,
+  executed, or exported.
+- Deterministic scale fixtures for empty, single-finding, many-advisory,
+  large-report, deeply nested, duplicate-version, and large-tree inputs, with
+  measured performance baselines and regression budgets.
+- Documentation for every companion option in the README, the how-to guide, the
+  compatibility table, and one producer guide per artifact.
+- Singular accessible names for severity filters when a filter leaves one
+  finding.
+
+### Changed
+
+- The payload schema version moves from 7 to 12. An incompatible version is
+  refused by name and never rendered as an empty report.
+- An empty report now states the scope the audit covered when a context supplies
+  it, or keeps the plain sentence when no scope is known. Severity and filter
+  counts remain claims about the audit, and a filter never rewrites the audit's
+  scope.
+- Provenance carries the project label, runtime versions, and the bound context
+  beside the report source. Long values wrap instead of clipping, and the
+  coverage sentence balances its lines within a bounded measure.
+- Advisory addresses whose scheme is not `http` or `https` render as text and
+  never as a clickable link.
+- A reported install location, a reported change, and a severity level are
+  described as what npm reported. None is presented as runtime reachability,
+  guaranteed compatibility, or project risk.
+
+### Known
+
+- This is a beta with validation still open. No target-developer usability
+  sessions or task measurements have run. No screen-reader session or automated
+  accessibility scan has run. No report from a real project and no first-time
+  viewer has exercised the interface.
+- The visual review of graph node size, ring radius, label placement, and panel
+  density is deferred. Labels around one dense hub can still overlap.
+- Node.js 26.13.1 is the only supported runtime. Other versions are untested,
+  and the engine pin refuses to produce an unverified install tree.
+- Companion artifacts are read only when passed by explicit path. No artifact is
+  discovered by name, no registry is contacted, and no upgrade or test command
+  is run by this tool.
+- A report with no findings does not prove the project is safe. A reported fix
+  does not prove compatibility or sufficiency.
+
 ## [v1.0.0-alpha.14] - 2026-11-29
 
 The dependency map now shows dependency structure. Severity keeps its colour, the
@@ -317,6 +402,13 @@ to version 6, and each move is refused by name rather than read approximately.
 - Centred Sigma control icons by matching the button and container sizes,
   resetting Sigma's legacy clipping rule, and sizing the SVGs explicitly
 - Removed faint resting-state graph edges that could appear as stray artifacts
+
+## [v1.0.0-alpha.10] - 2026-11-25
+
+This release was cut without a changelog entry. Its changes, including the
+move to one npm workspace, the Node.js 26 toolchain, the rebuilt triage
+interface, and auditing the current project without a report file, are recorded
+in the `v1.0.0-alpha.11` entry.
 
 ## [v1.0.0-alpha.9] - 2025-05-26
 

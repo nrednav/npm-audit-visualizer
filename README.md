@@ -299,6 +299,15 @@ A red scheduled run is the signal to act. Minor and patch proposals usually
 land as one grouped change. A major proposal is a migration and gets the full
 suite to itself.
 
+## Support
+
+This is a personal project shared publicly. It is maintained on a best-effort
+basis, with no response or fix timeline.
+
+This beta supports Node.js 26.13.1 and npm 11.20.0. Other Node versions are
+untested, and the engine pin stops an install from producing a tree that was
+never verified. Report a bug or request a feature through the issue tracker.
+
 ## Issues and Requests
 
 Use the [issue tracker](https://github.com/nrednav/npm-audit-visualizer/issues/new)

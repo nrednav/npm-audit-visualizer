@@ -1,6 +1,6 @@
 {
   "name": "@npm-audit-visualizer/contract",
-  "version": "1.0.0-alpha.14",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "The report shape, payload shape, and severity rank shared by the host and the surface",
   "type": "module",
