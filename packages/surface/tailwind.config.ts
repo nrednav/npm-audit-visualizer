@@ -9,6 +9,7 @@ const config = {
   theme: {
     extend: {
       colors: {
+        canvas: themeColor("canvas"),
         surface: themeColor("surface"),
         subtle: themeColor("subtle"),
         control: themeColor("control"),

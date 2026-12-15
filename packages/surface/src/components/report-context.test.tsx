@@ -64,6 +64,7 @@ const renderContext = (
 ) =>
   render(
     <ReportContext
+      findings={[]}
       metadata={metadata}
       sources={sources}
       context={supplied}
@@ -89,9 +90,12 @@ describe("ReportContext", () => {
         "not supplied (npm audit --json states no creation time)",
       ).length,
     ).toBeGreaterThan(0);
-    // The only date-shaped text is the build instant the payload supplied.
-    expect(screen.getAllByText(/^\d{4}-\d{2}-\d{2}/)).toHaveLength(1);
-    expect(screen.getByText("2026-11-26T03:30:00.000Z")).toBeVisible();
+    // The supplied build instant is shown in readable UTC, with no relative age.
+    expect(screen.queryByText(/^\d{4}-\d{2}-\d{2}/)).toBeNull();
+    const built = screen.getByText("Nov 26, 2026, 03:30:00 UTC");
+    expect(built).toBeVisible();
+    expect(built).toHaveAttribute("datetime", "2026-11-26T03:30:00.000Z");
+    expect(built).toHaveAttribute("title", "2026-11-26T03:30:00.000Z");
     expect(screen.queryByText(/today|ago|just now/i)).toBeNull();
   });
 
@@ -134,7 +138,9 @@ describe("ReportContext", () => {
     ]);
 
     expect(screen.getByText("npm 11.2.0")).toBeVisible();
-    expect(screen.getByText("2026-11-26T00:00:00Z")).toBeVisible();
+    const created = screen.getByText("Nov 26, 2026, 00:00:00 UTC");
+    expect(created).toBeVisible();
+    expect(created).toHaveAttribute("datetime", "2026-11-26T00:00:00Z");
     expect(screen.queryByText(/version not supplied/)).toBeNull();
   });
 
@@ -253,7 +259,7 @@ describe("ReportContext times", () => {
   it("shows the instant it was given, and no date it was not given", () => {
     renderContext([reportSource]);
 
-    expect(screen.getByText("2026-11-26T03:30:00.000Z")).toBeVisible();
+    expect(screen.getByText("Nov 26, 2026, 03:30:00 UTC")).toBeVisible();
     // Neither the page's clock nor a relative age may appear.
     expect(screen.queryByText(/ago|just now|today|minutes?/i)).toBeNull();
     expect(screen.queryByText(/^\d{4}-\d{2}-\d{2}$/)).toBeNull();
@@ -299,10 +305,10 @@ describe("ReportContext times", () => {
       },
     );
 
-    expect(screen.getByText("2026-11-25T01:00:00.000Z")).toBeVisible();
-    expect(screen.getByText("2026-11-26T02:00:00.000Z")).toBeVisible();
-    expect(screen.getByText("2026-11-26T03:00:00.000Z")).toBeVisible();
-    expect(screen.getByText("2026-11-26T03:30:00.000Z")).toBeVisible();
+    expect(screen.getByText("Nov 25, 2026, 01:00:00 UTC")).toBeVisible();
+    expect(screen.getByText("Nov 26, 2026, 02:00:00 UTC")).toBeVisible();
+    expect(screen.getByText("Nov 26, 2026, 03:00:00 UTC")).toBeVisible();
+    expect(screen.getByText("Nov 26, 2026, 03:30:00 UTC")).toBeVisible();
     expect(screen.queryByText(/not supplied/)).toBeNull();
   });
 });

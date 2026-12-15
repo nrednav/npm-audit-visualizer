@@ -28,6 +28,7 @@ const emptyPayload: Payload = {
   sources: loadedPayload.sources,
   context: null,
   lifecycle: null,
+  exceptions: null,
   timestamps: loadedPayload.timestamps,
   metadata: {
     vulnerabilities: {

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 9,
+  "schemaVersion": 10,
   "sources": [
     {
       "kind": "audit-report",
@@ -229,5 +229,6 @@
       "note": "Derived from the via relationships npm reported. This is not a complete dependency tree: a package npm did not report is absent."
     }
   },
-  "lifecycle": null
+  "lifecycle": null,
+  "exceptions": null
 }

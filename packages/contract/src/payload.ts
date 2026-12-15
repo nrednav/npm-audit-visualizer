@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ContextSchema } from "./context.js";
 import { DerivationSchema } from "./evidence.js";
+import { ExceptionEvidenceSchema } from "./exception.js";
 import { LifecycleEvidenceSchema } from "./lifecycle.js";
 import { RemediationSchema } from "./remediation.js";
 import { AdvisorySchema, MetadataSchema } from "./report.js";
@@ -80,8 +81,10 @@ export type DependencyGraph = z.infer<typeof DependencyGraphSchema>;
  * audit whose coverage is unstated everywhere the reader looks.
  * 9 added `lifecycle`, so a version-8 payload is refused rather than read as an
  * audit whose maintenance evidence is unstated everywhere the reader looks.
+ * 10 added `exceptions`, so a version-9 payload is refused rather than read as
+ * an audit with no accepted-risk evidence between the host and the page.
  */
-export const PAYLOAD_SCHEMA_VERSION = 9;
+export const PAYLOAD_SCHEMA_VERSION = 10;
 
 export const PayloadSchema = z.object({
   schemaVersion: z.literal(PAYLOAD_SCHEMA_VERSION),
@@ -105,6 +108,13 @@ export const PayloadSchema = z.object({
    * payload cannot either.
    */
   lifecycle: LifecycleEvidenceSchema.nullable(),
+  /**
+   * What the optional exception artifact asserted, or null when none was
+   * supplied. Null, available, and unavailable are three claims: no input, an
+   * admissible artifact, and a supplied artifact that could not be used. An
+   * accepted finding is never encoded as remediation by this field.
+   */
+  exceptions: ExceptionEvidenceSchema.nullable(),
   timestamps: TimestampsSchema,
   metadata: MetadataSchema,
   findings: z.array(FindingSchema),

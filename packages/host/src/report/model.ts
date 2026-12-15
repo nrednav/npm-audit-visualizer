@@ -3,6 +3,7 @@ import {
   type AuditReport,
   type Context,
   type DependencyGraph,
+  type ExceptionEvidence,
   type Finding,
   type GraphEdge,
   type GraphNode,
@@ -196,6 +197,13 @@ export type BuildInputs = {
    * changed after this decision.
    */
   lifecycle: LifecycleEvidence | null;
+  /**
+   * Already bound, aligned, and reviewed exception evidence, null when no
+   * artifact was supplied, or unavailable when one was supplied and failed.
+   * The build reads nothing, so the payload cannot depend on a file that
+   * changed after this decision.
+   */
+  exceptions: ExceptionEvidence | null;
 };
 
 export const buildPayload = (
@@ -206,6 +214,7 @@ export const buildPayload = (
     now: () => new Date(),
     context: null,
     lifecycle: null,
+    exceptions: null,
   },
 ): Payload => {
   const findings = Object.entries(report.vulnerabilities)
@@ -217,6 +226,7 @@ export const buildPayload = (
     sources: [...sources],
     context: inputs.context,
     lifecycle: inputs.lifecycle,
+    exceptions: inputs.exceptions,
     timestamps: {
       /**
        * The context artifact is the thing whose job is to say when the audit

@@ -430,6 +430,49 @@ describe("the payload contract is documented where a reader looks", () => {
   });
 });
 
+describe("the exception guide says how another tool writes a register", () => {
+  const guide = (): string =>
+    readFileSync(path.join(repoRoot, "docs/exceptions.md"), "utf8");
+
+  it("states the explicit entrance and never discovers a sidecar", () => {
+    expect(guide()).toMatch(/--exceptions/);
+    expect(guide()).toMatch(/never discovers/);
+    expect(guide()).toMatch(/explicit path/i);
+  });
+
+  it("states the digest encoding and subject scope", () => {
+    expect(guide()).toMatch(/SHA-256 of the report file's bytes/);
+    expect(guide()).toMatch(/lowercase hexadecimal/);
+    expect(guide()).toContain("`sha256:`");
+    expect(guide()).toMatch(/subject\.kind: "report"/);
+    expect(guide()).toMatch(/subject\.kind: "project"/);
+  });
+
+  it("states review precedence, policy, and the absent default interval", () => {
+    expect(guide()).toMatch(
+      /unmatched, ambiguous, disabled, expired, review-due, no-expiry, active/,
+    );
+    expect(guide()).toMatch(/There is no default 90-day expiry/);
+    expect(guide()).toMatch(/evaluatedAt/);
+  });
+
+  it("states the adapter formats and the deferred resolver", () => {
+    for (const name of ["audit-ci", ".nsprc", "audit-resolve.json"]) {
+      expect(guide()).toContain(name);
+    }
+    expect(guide()).toMatch(/deliberately not supported/);
+  });
+
+  it("states the limits and degradation rule", () => {
+    expect(guide()).toContain("1,048,576 bytes");
+    expect(guide()).toContain("20,000 range comparisons");
+    expect(guide()).toMatch(
+      /A supplied file that cannot be used never stops the audit from rendering/,
+    );
+    expect(guide()).toMatch(/There is no exception filter axis/);
+  });
+});
+
 describe("the context guide says how another tool writes one", () => {
   const guide = (): string =>
     readFileSync(path.join(repoRoot, "docs/audit-context.md"), "utf8");

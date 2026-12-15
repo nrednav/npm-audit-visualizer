@@ -42,6 +42,7 @@ const payload: Payload = {
   schemaVersion: PAYLOAD_SCHEMA_VERSION,
   context: null,
   lifecycle: null,
+  exceptions: null,
   timestamps,
   sources: [
     {
@@ -90,6 +91,7 @@ describe("payload schema", () => {
       sources: payload.sources,
       context: null,
       lifecycle: null,
+      exceptions: null,
       timestamps,
       metadata,
       findings: [],
@@ -123,7 +125,7 @@ describe("payload schema", () => {
   });
 
   it("requires the current payload version", () => {
-    expect(PAYLOAD_SCHEMA_VERSION).toBe(9);
+    expect(PAYLOAD_SCHEMA_VERSION).toBe(10);
     expect(PayloadSchema.safeParse(payload).success).toBe(true);
 
     const { schemaVersion: _omitted, ...withoutVersion } = payload;
@@ -338,6 +340,7 @@ describe("decodePayload", () => {
       sources: payload.sources,
       context: null,
       lifecycle: null,
+      exceptions: null,
       timestamps,
       metadata: {},
       findings: [],
@@ -364,6 +367,26 @@ describe("decodePayload", () => {
         failure: {
           kind: "missing",
           detail: "No file exists at lifecycle.json.",
+        },
+      },
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("requires an exceptions field, so absence and failure cannot be omitted", () => {
+    const { exceptions: _exceptions, ...withoutExceptions } = payload;
+    expect(PayloadSchema.safeParse(withoutExceptions).success).toBe(false);
+  });
+
+  it("accepts an unavailable exception artifact beside the audit", () => {
+    const result = PayloadSchema.safeParse({
+      ...payload,
+      exceptions: {
+        status: "unavailable",
+        artifactLabel: "exceptions.json",
+        failure: {
+          kind: "digest-mismatch",
+          detail: "The artifact describes another report.",
         },
       },
     });

@@ -31,6 +31,10 @@ export type ParseFailure = Extract<
   { kind: "not-json" | "not-a-report" | "unsupported-version" }
 >;
 
+export type TextFileResult =
+  | { ok: true; text: string; digest: string }
+  | { ok: false; failure: FileReadFailure };
+
 export type JsonFileResult =
   | { ok: true; raw: unknown; digest: string }
   | { ok: false; failure: FileReadFailure };
@@ -208,10 +212,15 @@ const readBounded = async (
   }
 };
 
-export const readJsonFile = async (
+/**
+ * Bytes are read once under the stated cap and returned as text with the
+ * digest of those bytes. Parsing is left to the caller, so a JSONC or YAML
+ * artifact shares the same file-failure vocabulary without JSON.parse.
+ */
+export const readTextFile = async (
   filePath: string,
   options: ReadJsonOptions = {},
-): Promise<JsonFileResult> => {
+): Promise<TextFileResult> => {
   let bytes: Uint8Array;
 
   try {
@@ -223,10 +232,27 @@ export const readJsonFile = async (
     return { ok: false, failure: describeFileError(filePath, error) };
   }
 
-  const parsed = parseJson(Buffer.from(bytes).toString("utf8"), filePath);
+  return {
+    ok: true,
+    text: Buffer.from(bytes).toString("utf8"),
+    digest: digestOf(bytes),
+  };
+};
+
+export const readJsonFile = async (
+  filePath: string,
+  options: ReadJsonOptions = {},
+): Promise<JsonFileResult> => {
+  const file = await readTextFile(filePath, options);
+
+  if (!file.ok) {
+    return file;
+  }
+
+  const parsed = parseJson(file.text, filePath);
 
   return parsed.ok
-    ? { ok: true, raw: parsed.raw, digest: digestOf(bytes) }
+    ? { ok: true, raw: parsed.raw, digest: file.digest }
     : parsed;
 };
 

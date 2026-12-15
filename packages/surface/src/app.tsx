@@ -54,10 +54,12 @@ const AuditWorkspace = () => {
         />
 
         <ReportContext
+          findings={payload.findings}
           metadata={payload.metadata}
           sources={payload.sources}
           context={payload.context}
           lifecycle={payload.lifecycle}
+          exceptions={payload.exceptions}
           timestamps={payload.timestamps}
         />
 
@@ -65,6 +67,7 @@ const AuditWorkspace = () => {
           findings={payload.findings}
           graph={payload.graph}
           lifecycle={payload.lifecycle}
+          exceptions={payload.exceptions}
           severityFilter={severityFilter}
           onClearSeverity={() => setSeverityFilter(null)}
         />

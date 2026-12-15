@@ -8,5 +8,8 @@ export default defineConfig({
   format: ["esm"],
   outDir: "./dist",
   clean: true,
-  banner: { js: "#!/usr/bin/env node" },
+  banner: {
+    js: `#!/usr/bin/env node
+const require = process.getBuiltinModule("node:module").createRequire(import.meta.url);`,
+  },
 });

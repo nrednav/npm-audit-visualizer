@@ -96,7 +96,9 @@ are accepted, what a refusal names, and what an unknown value means, see the
 context that tells the page what the audit covered, see
 [Writing an audit context](docs/audit-context.md). To have your own pipeline write
 package deprecation statements, read
-[Writing a package lifecycle artifact](docs/package-lifecycle.md).
+[Writing a package lifecycle artifact](docs/package-lifecycle.md). To carry
+documented accepted risks beside the report, read
+[Writing an exception register](docs/exceptions.md).
 
 ## Documentation
 
@@ -108,6 +110,7 @@ package deprecation statements, read
 | [Compatibility rules](docs/compatibility.md)                      | you need to know what this tool accepts, what it refuses, and why     |
 | [Writing an audit context](docs/audit-context.md)                 | you want your pipeline to state what an audit covered and when        |
 | [Writing a package lifecycle artifact](docs/package-lifecycle.md) | you want your pipeline to state package deprecation beside the report |
+| [Writing an exception register](docs/exceptions.md)               | you want your pipeline to carry accepted risks, expiry, and review    |
 | [Changelog](CHANGELOG.md)                                         | you want to know what changed between versions                        |
 
 ## About

@@ -1,5 +1,6 @@
 import {
   type Context,
+  type ExceptionEvidence,
   isUnknown,
   type LifecycleEvidence,
   type LifecycleRecord,
@@ -11,15 +12,20 @@ import {
 } from "@npm-audit-visualizer/contract";
 import { describeAge, describeElapsed } from "src/components/audit-age";
 import { scopeLimits } from "src/components/audit-scope";
+import { ExceptionRegister } from "src/components/exception-register";
+import { readableInstant } from "src/components/readable-instant";
 
 const DIGEST_PREFIX_LENGTH = 12;
 
 type ReportContextProps = {
+  findings: Payload["findings"];
   metadata: Payload["metadata"];
   sources: Payload["sources"];
   context: Payload["context"];
   /** Absent means no lifecycle artifact was supplied. */
   lifecycle?: LifecycleEvidence | null;
+  /** Absent means no exception register was supplied. */
+  exceptions?: ExceptionEvidence | null;
   timestamps: Payload["timestamps"];
 };
 
@@ -65,9 +71,20 @@ const runtimeText = (context: Context): string => {
 /**
  * A time that may be unknown is shown with its reason, never as a plausible
  * instant. The page has no clock of its own to offer and must not offer one.
+ * A stated instant uses the same readable UTC form as the exception ledger;
+ * the full ISO value stays in datetime and title.
  */
-const timeText = (value: Timestamp | Unknown): string =>
-  typeof value === "string" ? value : `not supplied (${value.unknown})`;
+const ProvenanceInstant = ({ value }: { value: Timestamp | Unknown }) => {
+  if (typeof value === "string") {
+    return (
+      <time className="num" dateTime={value} title={value}>
+        {readableInstant(value)}
+      </time>
+    );
+  }
+
+  return <>not supplied ({value.unknown})</>;
+};
 
 const DEPENDENCY_LABELS: Record<string, string> = {
   prod: "Production",
@@ -100,11 +117,6 @@ const producerText = (source: SourceDescriptor): string => {
 
   return `${name} (version not supplied: ${version.unknown})`;
 };
-
-const createdText = (source: SourceDescriptor): string =>
-  isUnknown(source.createdAt)
-    ? `not supplied (${source.createdAt.unknown})`
-    : source.createdAt;
 
 /**
  * A prefix of the identity, with the whole value in a title attribute. The page
@@ -236,7 +248,15 @@ const lifecycleSentences = (
 };
 
 const ReportContext = (props: ReportContextProps) => {
-  const { metadata, sources, context, lifecycle = null, timestamps } = props;
+  const {
+    findings,
+    metadata,
+    sources,
+    context,
+    lifecycle = null,
+    exceptions = null,
+    timestamps,
+  } = props;
   const age = isUnknown(timestamps.auditTime)
     ? null
     : describeAge(timestamps.auditTime, new Date());
@@ -321,13 +341,15 @@ const ReportContext = (props: ReportContextProps) => {
             <dt className="eyebrow text-ink-muted">Artifact created</dt>
             <dd className="text-sm">
               {/* A time the report never stated stays unsaid, never guessed. */}
-              {createdText(source)}
+              <ProvenanceInstant value={source.createdAt} />
             </dd>
           </div>
           {/* Each of these is a different instant, so each keeps its own name. */}
           <div className="flex flex-col gap-1">
             <dt className="eyebrow text-ink-muted">Audit time</dt>
-            <dd className="text-sm">{timeText(timestamps.auditTime)}</dd>
+            <dd className="text-sm">
+              <ProvenanceInstant value={timestamps.auditTime} />
+            </dd>
             {/* The age names its own origin, so it reads as a statement about
                 the timestamp and never as evidence about the project now. */}
             {age === null ? null : (
@@ -336,11 +358,15 @@ const ReportContext = (props: ReportContextProps) => {
           </div>
           <div className="flex flex-col gap-1">
             <dt className="eyebrow text-ink-muted">Observed</dt>
-            <dd className="text-sm">{timeText(timestamps.observedAt)}</dd>
+            <dd className="text-sm">
+              <ProvenanceInstant value={timestamps.observedAt} />
+            </dd>
           </div>
           <div className="flex flex-col gap-1">
             <dt className="eyebrow text-ink-muted">Payload built</dt>
-            <dd className="text-sm">{timestamps.builtAt}</dd>
+            <dd className="text-sm">
+              <ProvenanceInstant value={timestamps.builtAt} />
+            </dd>
           </div>
           {context === null ? null : (
             <div className="flex flex-col gap-1">
@@ -360,6 +386,8 @@ const ReportContext = (props: ReportContextProps) => {
           ))}
         </div>
       )}
+
+      <ExceptionRegister findings={findings} exceptions={exceptions} />
     </section>
   );
 };

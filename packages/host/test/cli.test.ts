@@ -21,7 +21,14 @@ import {
   auditProject,
   runProcess,
 } from "../src/report/audit.js";
+import { digestOf } from "../src/report/identity.js";
 import { readReport } from "../src/report/read.js";
+import {
+  artifactOf,
+  asserted,
+  recordOf,
+  unknown,
+} from "./exception-fixtures.js";
 import {
   createTemporaryAssets,
   type TemporaryAssets,
@@ -709,6 +716,206 @@ describe("a lifecycle artifact", () => {
     const body = (await response.json()) as { lifecycle: unknown };
 
     expect(body.lifecycle).toBeNull();
+
+    sink.controller.abort();
+    expect(await done).toBe(0);
+  });
+});
+
+type ExceptionsBody = {
+  exceptions:
+    | {
+        status: "available";
+        evaluatedAt: string;
+        alignment: {
+          findings: Record<string, number[]>;
+          reviews: Array<{ state: string; match: { state: string } }>;
+        };
+        artifact: {
+          subject: unknown;
+          data: { records: Array<{ source: { artifact: string } }> };
+        };
+      }
+    | {
+        status: "unavailable";
+        artifactLabel: string;
+        failure: { kind: string; detail: string };
+      }
+    | null;
+  metadata: { vulnerabilities: { total: number } };
+  findings: Array<{ id: string; remediation: unknown }>;
+};
+
+const reportDigestOf = async (reportPath: string): Promise<string> =>
+  digestOf(new Uint8Array(await readFile(reportPath)));
+
+const semverExceptionArtifact = (digest: string) =>
+  artifactOf({
+    subject: { kind: "report", digest },
+    records: [
+      recordOf({
+        id: "EX-SEMVER",
+        advisoryIds: ["GHSA-c2qf-rxjj-qqgw"],
+        package: {
+          name: "semver",
+          range: unknown("the register states no version range"),
+          paths: unknown("the register states no package path"),
+        },
+        createdAt: "2026-01-01T00:00:00Z",
+        expiresAt: "2027-04-01T00:00:00Z",
+        reviewDate: "2027-03-01T00:00:00Z",
+        owner: asserted("Security lead"),
+        justification: asserted("Accepted while the build tool is replaced."),
+      }),
+    ],
+  });
+
+const writeException = async (name: string, body: unknown): Promise<string> => {
+  const directory = await mkdtemp(path.join(tmpdir(), "nav-exceptions-"));
+  temporaryDirectories.push(directory);
+  const filePath = path.join(directory, name);
+  await writeFile(
+    filePath,
+    typeof body === "string" ? body : JSON.stringify(body),
+    "utf8",
+  );
+
+  return filePath;
+};
+
+const serveWith = async (
+  reportPath: string,
+  exceptionPath: string,
+): Promise<{ body: ExceptionsBody; sink: Harness }> => {
+  const sink = harness();
+  const done = run(
+    [
+      "--file",
+      reportPath,
+      "--exceptions",
+      exceptionPath,
+      "--port",
+      "0",
+      "--no-open",
+    ],
+    sink.io,
+  );
+  const address = await addressOf(sink);
+  const response = await fetch(address + "/report.json");
+  const body = (await response.json()) as ExceptionsBody;
+
+  sink.controller.abort();
+  expect(await done).toBe(0);
+
+  return { body, sink };
+};
+
+describe("run with exceptions", () => {
+  it("serves aligned exception evidence without changing the audit or its remediation", async () => {
+    const reportPath = fixturePath("few-vulnerabilities-audit-report");
+    const exceptionPath = await writeException(
+      "exceptions.json",
+      semverExceptionArtifact(await reportDigestOf(reportPath)),
+    );
+    const { body, sink } = await serveWith(reportPath, exceptionPath);
+
+    expect(body.exceptions?.status).toBe("available");
+    if (body.exceptions?.status !== "available") {
+      return;
+    }
+
+    expect(body.exceptions.evaluatedAt).toBe("2026-11-26T03:30:00.000Z");
+    expect(body.exceptions.alignment.findings.semver).toEqual([0]);
+    expect(body.exceptions.alignment.findings.nodemon).toEqual([]);
+    expect(body.exceptions.alignment.reviews[0]).toMatchObject({
+      state: "active",
+      match: { state: "matched" },
+    });
+    expect(body.metadata.vulnerabilities.total).toBe(3);
+    expect(body.findings).toHaveLength(3);
+    expect(
+      body.findings.find((finding) => finding.id === "semver")?.remediation,
+    ).toEqual({ state: "change-target-incomplete", target: null });
+    expect(sink.err).toEqual([]);
+  });
+
+  it("names a failed exception artifact while the audit still renders", async () => {
+    const reportPath = fixturePath("few-vulnerabilities-audit-report");
+    const { body, sink } = await serveWith(
+      reportPath,
+      path.join(tmpdir(), "nav-absent-exceptions.json"),
+    );
+
+    expect(body.exceptions?.status).toBe("unavailable");
+    if (body.exceptions?.status !== "unavailable") {
+      return;
+    }
+
+    expect(body.exceptions.failure.kind).toBe("missing");
+    expect(body.exceptions.artifactLabel).toBe("nav-absent-exceptions.json");
+    expect(body.exceptions.failure.detail).not.toContain(
+      tmpdir().replace(/^\//, ""),
+    );
+    expect(body.metadata.vulnerabilities.total).toBe(3);
+    expect(body.findings).toHaveLength(3);
+    expect(sink.err.join("\n")).toContain("Exception evidence is unavailable");
+  });
+
+  it("reads .nsprc and audit-ci files through the real command", async () => {
+    const reportPath = fixturePath("few-vulnerabilities-audit-report");
+    const nsprcPath = await writeException(
+      ".nsprc",
+      [
+        "GHSA-c2qf-rxjj-qqgw:",
+        "  notes: Accepted while the build tool is replaced.",
+        "  expiry: 2027-04-01",
+      ].join("\n"),
+    );
+    const auditCiPath = await writeException(
+      "audit-ci.jsonc",
+      `{
+        // supplied for this report
+        "allowlist": ["GHSA-c2qf-rxjj-qqgw"],
+      }`,
+    );
+
+    for (const [path, label, state] of [
+      [nsprcPath, ".nsprc", "active"],
+      [auditCiPath, "audit-ci.jsonc", "no-expiry"],
+    ] as const) {
+      const { body } = await serveWith(reportPath, path);
+      expect(body.exceptions?.status).toBe("available");
+      if (body.exceptions?.status !== "available") {
+        continue;
+      }
+
+      expect(body.exceptions.alignment.findings.semver).toEqual([0]);
+      expect(body.exceptions.alignment.reviews[0]?.state).toBe(state);
+      expect(body.exceptions.artifact.data.records[0]?.source.artifact).toBe(
+        label,
+      );
+    }
+  });
+
+  it("serves no exception evidence when none was supplied", async () => {
+    const sink = harness();
+    const done = run(
+      [
+        "--file",
+        fixturePath("few-vulnerabilities-audit-report"),
+        "--port",
+        "0",
+        "--no-open",
+      ],
+      sink.io,
+    );
+    const address = await addressOf(sink);
+    const body = (await (
+      await fetch(address + "/report.json")
+    ).json()) as ExceptionsBody;
+
+    expect(body.exceptions).toBeNull();
+    expect(body.metadata.vulnerabilities.total).toBe(3);
 
     sink.controller.abort();
     expect(await done).toBe(0);

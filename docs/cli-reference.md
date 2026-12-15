@@ -24,15 +24,16 @@ and network. It writes no report file.
 
 ## Options
 
-| Option                     | Type                | Default | Required | Description                                                                                         |
-| -------------------------- | ------------------- | ------- | -------- | --------------------------------------------------------------------------------------------------- |
-| `-f`, `--file <path>`      | path                | none    | no       | Read this report instead of auditing the current directory.                                         |
-| `-c`, `--context <path>`   | path                | none    | no       | Read what the audit covered. Admitted only for the report it names.                                 |
-| `-l`, `--lifecycle <path>` | path                | none    | no       | Read optional package lifecycle statements. A failed artifact degrades and the audit still renders. |
-| `-p`, `--port <number>`    | integer `0`–`65535` | `1248`  | no       | First port to try. `0` asks the operating system for any free port.                                 |
-| `--no-open`                | flag                | open    | no       | Serve the page without launching a browser.                                                         |
-| `-d`, `--debug`            | flag                | off     | no       | Print the stages the run goes through to stderr.                                                    |
-| `-h`, `--help`             | flag                | —       | no       | Print usage and exit.                                                                               |
+| Option                      | Type                | Default | Required | Description                                                                                         |
+| --------------------------- | ------------------- | ------- | -------- | --------------------------------------------------------------------------------------------------- |
+| `-f`, `--file <path>`       | path                | none    | no       | Read this report instead of auditing the current directory.                                         |
+| `-c`, `--context <path>`    | path                | none    | no       | Read what the audit covered. Admitted only for the report it names.                                 |
+| `-l`, `--lifecycle <path>`  | path                | none    | no       | Read optional package lifecycle statements. A failed artifact degrades and the audit still renders. |
+| `-x`, `--exceptions <path>` | path                | none    | no       | Read optional exception records. A failed artifact degrades and the audit still renders.            |
+| `-p`, `--port <number>`     | integer `0`–`65535` | `1248`  | no       | First port to try. `0` asks the operating system for any free port.                                 |
+| `--no-open`                 | flag                | open    | no       | Serve the page without launching a browser.                                                         |
+| `-d`, `--debug`             | flag                | off     | no       | Print the stages the run goes through to stderr.                                                    |
+| `-h`, `--help`              | flag                | —       | no       | Print usage and exit.                                                                               |
 
 Port retry: the command tries up to 10 consecutive ports starting at the
 requested one. Each attempt uses a fresh server, and the address printed is the
@@ -44,11 +45,11 @@ connections from other machines.
 
 ## Exit codes
 
-| Code  | Condition                                                                                                                                                                                                                                                                                                                                                            |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`   | `--help` printed, or the server stopped cleanly on an interrupt.                                                                                                                                                                                                                                                                                                     |
-| `1`   | Refusal: an unknown option, a stray argument, a port outside `0`–`65535`, an audit that could not produce a valid report, an unreadable or invalid report file, a context that could not be read or that names another report, or a missing surface build. A failed lifecycle artifact does not change this: it degrades to unavailable and the run still exits `0`. |
-| `130` | An interrupt arrived before serving began, including during the audit.                                                                                                                                                                                                                                                                                               |
+| Code  | Condition                                                                                                                                                                                                                                                                                                                                                                           |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`   | `--help` printed, or the server stopped cleanly on an interrupt.                                                                                                                                                                                                                                                                                                                    |
+| `1`   | Refusal: an unknown option, a stray argument, a port outside `0`–`65535`, an audit that could not produce a valid report, an unreadable or invalid report file, a context that could not be read or that names another report, or a missing surface build. A failed lifecycle or exception artifact does not change this: each degrades to unavailable and the run still exits `0`. |
+| `130` | An interrupt arrived before serving began, including during the audit.                                                                                                                                                                                                                                                                                                              |
 
 ## Report requirements
 
@@ -105,6 +106,25 @@ a report it does not describe, and it is never replaced by an empty context. Run
 without `--context` if none is available: the payload then carries `null`, which
 says that no artifact was supplied, and the page shows nothing in its place.
 
+## Exception artifacts
+
+An exception register carries human decisions to accept reported risks. It is
+always an explicit input: `--exceptions <path>`. No `.nsprc` or
+`audit-ci.json` file is discovered by name.
+
+The canonical artifact is JSON with `schemaVersion: 1` and
+`kind: "exception-register"`. A filename ending in `.nsprc` selects the
+`.nsprc` adapter, and the `audit-ci` names select the allowlist adapter. Any
+other name is read as canonical JSON. `audit-resolve.json` is not supported in
+this release.
+
+A report-scoped register names the report digest and a mismatch is refused. A
+project-scoped register is broader and states its project label or an unknown
+reason. A failed exception artifact never refuses the run. It degrades to
+unavailable while the audit renders, and the page makes no finding-level
+exception claim. See [Writing an exception register](exceptions.md) for the
+schema, matching, review states, adapters, limits, and failure kinds.
+
 ## HTTP routes
 
 | Route              | Response                                | Cache                                    |
@@ -120,14 +140,15 @@ response does not describe the served tree.
 
 ## Payload
 
-The `/report.json` route returns a payload with seven top-level fields.
+The `/report.json` route returns a payload with eight top-level fields.
 
 | Field           | Type   | Description                                                      |
 | --------------- | ------ | ---------------------------------------------------------------- |
-| `schemaVersion` | number | The payload contract this document describes. Currently `9`.     |
+| `schemaVersion` | number | The payload contract this document describes. Currently `10`.    |
 | `sources`       | array  | The artifacts this payload was built from. At least one.         |
 | `context`       | object | What the audit covered, or `null` when no artifact was supplied. |
 | `lifecycle`     | object | Lifecycle evidence: `null`, `available`, or `unavailable`.       |
+| `exceptions`    | object | Exception evidence: `null`, `available`, or `unavailable`.       |
 | `metadata`      | object | Vulnerability and dependency counts.                             |
 | `findings`      | array  | One entry per reported vulnerability, ordered most urgent first. |
 | `graph`         | object | Nodes and edges for the dependency view.                         |
@@ -145,6 +166,8 @@ fields. Version `8` added `context`, so a payload that states nothing about the
 audit's coverage is refused rather than read as an audit that covered everything.
 Version `9` added `lifecycle`, so a payload that states nothing about maintenance
 evidence is refused rather than read as an audit with no lifecycle artifact.
+Version `10` added `exceptions`, so a payload that states nothing about exception
+evidence is refused rather than read as an audit with no exception register.
 Each change moved the version, and a payload from an earlier version is refused by
 name rather than read as if it carried the new shape. The versions a payload
 mentions are compared below.
@@ -317,6 +340,28 @@ statuses:
 at, while `unavailable` means an artifact was supplied and could not be used.
 A lifecycle failure never refuses the run and never changes the audit's findings,
 severity counts, or context. See [Writing a package lifecycle artifact](package-lifecycle.md).
+
+### `exceptions`
+
+`exceptions` is `null` when no artifact was supplied, or an object with one of
+two statuses:
+
+- `available` carries the validated artifact, the alignment, and the
+  `evaluatedAt` instant. `alignment.findings` maps each finding id to its
+  matched record indexes, in record order. `alignment.reviews` holds one review
+  per record, with its match, review state, duplicate and renewal flags, and
+  effective expiry and review dates with their basis.
+- `unavailable` carries a safe `artifactLabel` (the file's own name, never a
+  path), a failure `kind`, and a bounded `detail`. The kinds are `missing`,
+  `unreadable`, `not-json`, `not-an-exception-register`,
+  `unsupported-version`, `unrecognized-format`, `digest-mismatch`, and
+  `comparison-limit`.
+
+`null` and `unavailable` are different claims: `null` means nothing was looked
+at, while `unavailable` means an artifact was supplied and could not be used.
+An exception failure never refuses the run and never changes the audit's
+findings, severity counts, remediation, lifecycle evidence, or context. See
+[Writing an exception register](exceptions.md).
 
 ### Evidence origins and unknowns
 

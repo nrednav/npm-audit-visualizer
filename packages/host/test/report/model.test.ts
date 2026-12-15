@@ -46,6 +46,7 @@ const payloadOf = (report: AuditReport, now: () => Date = () => NOW) =>
     now,
     context: null,
     lifecycle: null,
+    exceptions: null,
   });
 
 const CONTEXT: Context = {
@@ -67,6 +68,7 @@ const payloadWith = (context: Context): Payload =>
     now: () => NOW,
     context,
     lifecycle: null,
+    exceptions: null,
   });
 
 describe("the remediation matrix", () => {

@@ -147,6 +147,7 @@ const payloadWith = (lifecycle: Payload["lifecycle"]): Payload =>
     schemaVersion: PAYLOAD_SCHEMA_VERSION,
     context: null,
     lifecycle,
+    exceptions: null,
     timestamps: {
       auditTime: { unknown: "npm audit --json states no creation time" },
       observedAt: { unknown: "nothing was observed" },
@@ -346,6 +347,7 @@ describe("lifecycle provenance sentences", () => {
   const renderContext = (lifecycle: Payload["lifecycle"]) =>
     render(
       <ReportContext
+        findings={findings}
         metadata={payloadWith(lifecycle).metadata}
         sources={payloadWith(lifecycle).sources}
         context={null}

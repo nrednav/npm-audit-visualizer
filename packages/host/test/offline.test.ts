@@ -12,6 +12,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { run } from "../src/cli.js";
 import { digestOf } from "../src/report/identity.js";
+import { artifactOf, recordOf, unknown } from "./exception-fixtures.js";
 import { createTemporaryAssets, type TemporaryAssets } from "./support.js";
 
 let assets: TemporaryAssets;
@@ -153,6 +154,29 @@ describe("the file-based default path stays offline", () => {
     const lifecyclePath = path.join(workspace, "lifecycle.json");
     await writeFile(lifecyclePath, JSON.stringify(lifecycle), "utf8");
 
+    const exceptionPath = path.join(workspace, "exceptions.json");
+    await writeFile(
+      exceptionPath,
+      JSON.stringify(
+        artifactOf({
+          subject: { kind: "report", digest },
+          records: [
+            recordOf({
+              advisoryIds: ["GHSA-c2qf-rxjj-qqgw"],
+              package: {
+                name: "semver",
+                range: unknown("the test states no range"),
+                paths: unknown("the test states no path"),
+              },
+              expiresAt: "2027-04-01T00:00:00Z",
+              reviewDate: "2027-03-01T00:00:00Z",
+            }),
+          ],
+        }),
+      ),
+      "utf8",
+    );
+
     const guard = installGuard();
     const out: string[] = [];
     const err: string[] = [];
@@ -165,6 +189,8 @@ describe("the file-based default path stays offline", () => {
         reportPath,
         "--lifecycle",
         lifecyclePath,
+        "--exceptions",
+        exceptionPath,
         "--no-open",
         "--port",
         "0",
@@ -201,6 +227,64 @@ describe("the file-based default path stays offline", () => {
     expect(guard.outbound).toEqual([]);
   });
 
+  it("opens no outbound connection while reading an adapter exception file", async () => {
+    const reportPath = fixturePath("few-vulnerabilities-audit-report");
+    const exceptionPath = path.join(workspace, ".nsprc");
+    await writeFile(
+      exceptionPath,
+      [
+        "GHSA-c2qf-rxjj-qqgw:",
+        "  notes: Accepted while the build tool is replaced.",
+        "  expiry: 2027-04-01",
+      ].join("\n"),
+      "utf8",
+    );
+
+    const guard = installGuard();
+    const out: string[] = [];
+    const err: string[] = [];
+    const controller = new AbortController();
+
+    const running = run(
+      [
+        "--file",
+        reportPath,
+        "--exceptions",
+        exceptionPath,
+        "--no-open",
+        "--port",
+        "0",
+      ],
+      {
+        cwd: workspace,
+        assetsDir: assets.directory,
+        auditProject: async () => {
+          throw new Error("the automatic audit was not expected to run");
+        },
+        now: () => new Date("2026-12-01T00:00:00Z"),
+        out: (line) => {
+          out.push(line);
+          if (line.includes("http://localhost")) {
+            controller.abort();
+          }
+        },
+        err: (line) => {
+          err.push(line);
+        },
+        openSurface: () => undefined,
+        signal: controller.signal,
+      },
+    );
+
+    const code = await running;
+    guard.restore();
+
+    expect(code).toBe(0);
+    expect(out.some((line) => line.includes("http://localhost"))).toBe(true);
+    expect(err).toEqual([]);
+    expect(guard.outbound).toEqual([]);
+  });
+
   it("depends on no registry client and makes no outbound call in host source", async () => {
     const manifest = JSON.parse(
       await readFile(
@@ -220,6 +304,8 @@ describe("the file-based default path stays offline", () => {
     expect(manifest.optionalDependencies ?? {}).toEqual({});
     expect(manifest.peerDependencies ?? {}).toEqual({});
     expect(manifest.devDependencies?.semver).toBeTypeOf("string");
+    expect(manifest.devDependencies?.["jsonc-parser"]).toBeTypeOf("string");
+    expect(manifest.devDependencies?.yaml).toBeTypeOf("string");
 
     const declared = Object.keys({
       ...manifest.dependencies,

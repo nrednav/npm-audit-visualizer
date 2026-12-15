@@ -1,5 +1,6 @@
 import type {
   DependencyGraph,
+  ExceptionEvidence,
   Finding,
   LifecycleEvidence,
 } from "@npm-audit-visualizer/contract";
@@ -45,6 +46,8 @@ type VisualizerProps = {
   graph: DependencyGraph;
   /** Absent means no lifecycle artifact was supplied. */
   lifecycle?: LifecycleEvidence | null;
+  /** Absent means no exception register was supplied. */
+  exceptions?: ExceptionEvidence | null;
   severityFilter: Severity | null;
   onClearSeverity: () => void;
 };
@@ -88,6 +91,7 @@ const Visualizer = (props: VisualizerProps) => {
     findings: table,
     graph,
     lifecycle = null,
+    exceptions = null,
     severityFilter,
     onClearSeverity,
   } = props;
@@ -377,6 +381,7 @@ const Visualizer = (props: VisualizerProps) => {
             data={filteredTable}
             totalCount={table.length}
             lifecycle={lifecycle}
+            exceptions={exceptions}
             resetKey={`${severityFilter ?? "all"}|${normalizedQuery}|${remediationChoice ?? "any"}|${positionChoice ?? "both"}|${lifecycleChoice ?? "any"}`}
             onResetAll={resetAll}
           />
