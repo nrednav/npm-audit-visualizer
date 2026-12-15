@@ -18,6 +18,7 @@ import { acquireLifecycle } from "./report/lifecycle.js";
 import { buildPayload } from "./report/model.js";
 import { evaluateOutcomes } from "./report/outcomes.js";
 import { describeReadFailure, readReport } from "./report/read.js";
+import { acquireResolvedTree } from "./report/resolved-tree.js";
 import { sourceOfAudit, sourceOfFile } from "./report/source.js";
 import { acquireVerification } from "./report/verification.js";
 import { describeServeFailure, startServing } from "./serve/server.js";
@@ -31,6 +32,7 @@ Usage
   npm-audit-visualizer [--file <report.json>] [--context <context.json>]
                       [--lifecycle <lifecycle.json>] [--exceptions <path>]
                       [--previous <report.json>] [--verification <path>]
+                      [--tree <resolved-tree.json>]
 
 Runs "npm audit --json" in the current directory, then serves the findings.
 
@@ -58,6 +60,11 @@ Options
                       remediation attempt. Each check stays separate. A missing
                       or unreadable artifact is named on the page and the audit
                       still renders.
+  -t, --tree <path>   Read an optional resolved-tree artifact produced by
+                      npm ls --all --json. It is bound to this report by digest
+                      and shown separately from the audit-derived graph.
+                      A missing or unreadable artifact is named on the page and
+                      the audit still renders.
   -p, --port <number> First port to try, 0 for any free port. Default ${DEFAULT_PORT}.
       --no-open       Serve the page without opening a browser.
   -d, --debug         Print the stages the run goes through.
@@ -87,6 +94,7 @@ type Options = {
   exceptions: string | null;
   previous: string | null;
   verification: string | null;
+  tree: string | null;
   port: number;
   open: boolean;
   debug: boolean;
@@ -117,6 +125,7 @@ const parse = (argv: string[]): Intent => {
     exceptions?: string;
     previous?: string;
     verification?: string;
+    tree?: string;
     port?: string;
     open?: boolean;
     "no-open"?: boolean;
@@ -136,6 +145,7 @@ const parse = (argv: string[]): Intent => {
         exceptions: { type: "string", short: "x" },
         previous: { type: "string" },
         verification: { type: "string" },
+        tree: { type: "string", short: "t" },
         port: { type: "string", short: "p" },
         open: { type: "boolean" },
         "no-open": { type: "boolean" },
@@ -201,6 +211,10 @@ const parse = (argv: string[]): Intent => {
         values.verification === undefined || values.verification.trim() === ""
           ? null
           : values.verification,
+      tree:
+        values.tree === undefined || values.tree.trim() === ""
+          ? null
+          : values.tree,
       port,
       open: values.open !== false && values["no-open"] !== true,
       debug: values.debug === true,
@@ -346,6 +360,24 @@ export const run = async (argv: string[], io: CliIo): Promise<number> => {
     io.err(verification.warning);
   }
 
+  if (options.tree !== null && options.debug) {
+    io.out(`Reading ${options.tree}`);
+  }
+
+  const resolvedTree = await acquireResolvedTree(
+    options.tree,
+    Object.entries(report.vulnerabilities).map(([id, vulnerability]) => ({
+      id,
+      name: vulnerability.name,
+      range: vulnerability.range,
+    })),
+    reportDigest,
+  );
+
+  if (resolvedTree.warning !== null) {
+    io.err(resolvedTree.warning);
+  }
+
   const outcomes = evaluateOutcomes({
     current: Object.entries(report.vulnerabilities).map(
       ([key, vulnerability]) => ({
@@ -369,6 +401,7 @@ export const run = async (argv: string[], io: CliIo): Promise<number> => {
     verification: verification.evidence,
     comparison: comparison.evidence,
     outcomes,
+    resolvedTree: resolvedTree.evidence,
   });
 
   if (options.debug) {

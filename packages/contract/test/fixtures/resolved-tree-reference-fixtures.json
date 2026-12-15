@@ -1,0 +1,487 @@
+{
+  "reportDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "fixtures": {
+    "nested-workspace": {
+      "schemaVersion": 1,
+      "kind": "resolved-tree",
+      "producer": {
+        "name": "resolved-tree-collector",
+        "version": "1.0.0"
+      },
+      "createdAt": "2026-12-15T02:00:00Z",
+      "observedAt": "2026-12-15T02:00:01Z",
+      "reportDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": {
+        "id": "root",
+        "name": "workspace-project",
+        "version": "1.0.0"
+      },
+      "problems": [],
+      "instances": [
+        {
+          "id": "packages/alpha",
+          "name": "alpha-workspace",
+          "version": "0.1.0",
+          "path": "packages/alpha",
+          "resolved": {
+            "unknown": "local workspace path not exposed"
+          },
+          "workspace": true,
+          "flags": {
+            "extraneous": false,
+            "invalid": false,
+            "missing": false
+          }
+        },
+        {
+          "id": "packages/beta",
+          "name": "beta-workspace",
+          "version": "0.1.0",
+          "path": "packages/beta",
+          "resolved": {
+            "unknown": "local workspace path not exposed"
+          },
+          "workspace": true,
+          "flags": {
+            "extraneous": false,
+            "invalid": false,
+            "missing": false
+          }
+        },
+        {
+          "id": "packages/alpha/node_modules/shared-lib",
+          "name": "shared-lib",
+          "version": "1.2.3",
+          "path": "packages/alpha/node_modules/shared-lib",
+          "resolved": "https://registry.npmjs.org/shared-lib/-/shared-lib-1.2.3.tgz",
+          "workspace": false,
+          "flags": {
+            "extraneous": false,
+            "invalid": false,
+            "missing": false
+          }
+        },
+        {
+          "id": "packages/beta/node_modules/nested-parent",
+          "name": "nested-parent",
+          "version": "2.0.0",
+          "path": "packages/beta/node_modules/nested-parent",
+          "resolved": "https://registry.npmjs.org/nested-parent/-/nested-parent-2.0.0.tgz",
+          "workspace": false,
+          "flags": {
+            "extraneous": false,
+            "invalid": false,
+            "missing": false
+          }
+        },
+        {
+          "id": "packages/beta/node_modules/nested-parent/node_modules/deep-lib",
+          "name": "deep-lib",
+          "version": "0.4.0",
+          "path": "packages/beta/node_modules/nested-parent/node_modules/deep-lib",
+          "resolved": "https://registry.npmjs.org/deep-lib/-/deep-lib-0.4.0.tgz",
+          "workspace": false,
+          "flags": {
+            "extraneous": false,
+            "invalid": false,
+            "missing": false
+          }
+        }
+      ],
+      "edges": [
+        {
+          "parent": "root",
+          "child": "packages/alpha",
+          "type": "prod"
+        },
+        {
+          "parent": "root",
+          "child": "packages/beta",
+          "type": "prod"
+        },
+        {
+          "parent": "packages/alpha",
+          "child": "packages/alpha/node_modules/shared-lib",
+          "type": "prod"
+        },
+        {
+          "parent": "packages/beta",
+          "child": "packages/beta/node_modules/nested-parent",
+          "type": "prod"
+        },
+        {
+          "parent": "packages/beta/node_modules/nested-parent",
+          "child": "packages/beta/node_modules/nested-parent/node_modules/deep-lib",
+          "type": "prod"
+        }
+      ]
+    },
+    "peer": {
+      "schemaVersion": 1,
+      "kind": "resolved-tree",
+      "producer": {
+        "name": "resolved-tree-collector",
+        "version": "1.0.0"
+      },
+      "createdAt": "2026-12-15T02:00:00Z",
+      "observedAt": "2026-12-15T02:00:01Z",
+      "reportDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": {
+        "id": "root",
+        "name": "peer-project",
+        "version": "1.0.0"
+      },
+      "problems": [],
+      "instances": [
+        {
+          "id": "node_modules/react",
+          "name": "react",
+          "version": "19.3.1",
+          "path": "node_modules/react",
+          "resolved": "https://registry.npmjs.org/react/-/react-19.3.1.tgz",
+          "workspace": false,
+          "flags": {
+            "extraneous": false,
+            "invalid": false,
+            "missing": false
+          }
+        },
+        {
+          "id": "node_modules/component-kit",
+          "name": "component-kit",
+          "version": "3.0.0",
+          "path": "node_modules/component-kit",
+          "resolved": "https://registry.npmjs.org/component-kit/-/component-kit-3.0.0.tgz",
+          "workspace": false,
+          "flags": {
+            "extraneous": false,
+            "invalid": false,
+            "missing": false
+          }
+        }
+      ],
+      "edges": [
+        {
+          "parent": "root",
+          "child": "node_modules/component-kit",
+          "type": "prod"
+        },
+        {
+          "parent": "node_modules/component-kit",
+          "child": "node_modules/react",
+          "type": "peer"
+        }
+      ]
+    },
+    "optional": {
+      "schemaVersion": 1,
+      "kind": "resolved-tree",
+      "producer": {
+        "name": "resolved-tree-collector",
+        "version": "1.0.0"
+      },
+      "createdAt": "2026-12-15T02:00:00Z",
+      "observedAt": "2026-12-15T02:00:01Z",
+      "reportDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": {
+        "id": "root",
+        "name": "optional-project",
+        "version": "1.0.0"
+      },
+      "problems": [],
+      "instances": [
+        {
+          "id": "node_modules/optional-native",
+          "name": "optional-native",
+          "version": "1.0.0",
+          "path": "node_modules/optional-native",
+          "resolved": "https://registry.npmjs.org/optional-native/-/optional-native-1.0.0.tgz",
+          "workspace": false,
+          "flags": {
+            "extraneous": false,
+            "invalid": false,
+            "missing": false
+          }
+        }
+      ],
+      "edges": [
+        {
+          "parent": "root",
+          "child": "node_modules/optional-native",
+          "type": "optional"
+        }
+      ]
+    },
+    "development": {
+      "schemaVersion": 1,
+      "kind": "resolved-tree",
+      "producer": {
+        "name": "resolved-tree-collector",
+        "version": "1.0.0"
+      },
+      "createdAt": "2026-12-15T02:00:00Z",
+      "observedAt": "2026-12-15T02:00:01Z",
+      "reportDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": {
+        "id": "root",
+        "name": "dev-project",
+        "version": "1.0.0"
+      },
+      "problems": [],
+      "instances": [
+        {
+          "id": "node_modules/test-runner",
+          "name": "test-runner",
+          "version": "5.0.0",
+          "path": "node_modules/test-runner",
+          "resolved": "https://registry.npmjs.org/test-runner/-/test-runner-5.0.0.tgz",
+          "workspace": false,
+          "flags": {
+            "extraneous": false,
+            "invalid": false,
+            "missing": false
+          }
+        }
+      ],
+      "edges": [
+        {
+          "parent": "root",
+          "child": "node_modules/test-runner",
+          "type": "dev"
+        }
+      ]
+    },
+    "duplicate-version": {
+      "schemaVersion": 1,
+      "kind": "resolved-tree",
+      "producer": {
+        "name": "resolved-tree-collector",
+        "version": "1.0.0"
+      },
+      "createdAt": "2026-12-15T02:00:00Z",
+      "observedAt": "2026-12-15T02:00:01Z",
+      "reportDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": {
+        "id": "root",
+        "name": "duplicate-project",
+        "version": "1.0.0"
+      },
+      "problems": [],
+      "instances": [
+        {
+          "id": "node_modules/app-a",
+          "name": "app-a",
+          "version": "1.0.0",
+          "path": "node_modules/app-a",
+          "resolved": "https://registry.npmjs.org/app-a/-/app-a-1.0.0.tgz",
+          "workspace": false,
+          "flags": {
+            "extraneous": false,
+            "invalid": false,
+            "missing": false
+          }
+        },
+        {
+          "id": "node_modules/app-b",
+          "name": "app-b",
+          "version": "1.0.0",
+          "path": "node_modules/app-b",
+          "resolved": "https://registry.npmjs.org/app-b/-/app-b-1.0.0.tgz",
+          "workspace": false,
+          "flags": {
+            "extraneous": false,
+            "invalid": false,
+            "missing": false
+          }
+        },
+        {
+          "id": "node_modules/app-a/node_modules/left-pad",
+          "name": "left-pad",
+          "version": "1.0.0",
+          "path": "node_modules/app-a/node_modules/left-pad",
+          "resolved": "https://registry.npmjs.org/left-pad/-/left-pad-1.0.0.tgz",
+          "workspace": false,
+          "flags": {
+            "extraneous": false,
+            "invalid": false,
+            "missing": false
+          }
+        },
+        {
+          "id": "node_modules/app-b/node_modules/left-pad",
+          "name": "left-pad",
+          "version": "2.0.0",
+          "path": "node_modules/app-b/node_modules/left-pad",
+          "resolved": "https://registry.npmjs.org/left-pad/-/left-pad-2.0.0.tgz",
+          "workspace": false,
+          "flags": {
+            "extraneous": false,
+            "invalid": false,
+            "missing": false
+          }
+        }
+      ],
+      "edges": [
+        {
+          "parent": "root",
+          "child": "node_modules/app-a",
+          "type": "prod"
+        },
+        {
+          "parent": "root",
+          "child": "node_modules/app-b",
+          "type": "prod"
+        },
+        {
+          "parent": "node_modules/app-a",
+          "child": "node_modules/app-a/node_modules/left-pad",
+          "type": "prod"
+        },
+        {
+          "parent": "node_modules/app-b",
+          "child": "node_modules/app-b/node_modules/left-pad",
+          "type": "prod"
+        }
+      ]
+    },
+    "missing": {
+      "schemaVersion": 1,
+      "kind": "resolved-tree",
+      "producer": {
+        "name": "resolved-tree-collector",
+        "version": "1.0.0"
+      },
+      "createdAt": "2026-12-15T02:00:00Z",
+      "observedAt": "2026-12-15T02:00:01Z",
+      "reportDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": {
+        "id": "root",
+        "name": "missing-project",
+        "version": "1.0.0"
+      },
+      "problems": ["missing: missing-pkg@^3.0.0, required by sample-app@1.0.0"],
+      "instances": [
+        {
+          "id": "node_modules/sample-app",
+          "name": "sample-app",
+          "version": "1.0.0",
+          "path": "node_modules/sample-app",
+          "resolved": "https://registry.npmjs.org/sample-app/-/sample-app-1.0.0.tgz",
+          "workspace": false,
+          "flags": {
+            "extraneous": false,
+            "invalid": false,
+            "missing": false
+          }
+        },
+        {
+          "id": "node_modules/missing-pkg",
+          "name": "missing-pkg",
+          "version": {
+            "unknown": "the instance is missing from the resolved tree"
+          },
+          "path": "node_modules/missing-pkg",
+          "resolved": {
+            "unknown": "the instance is missing"
+          },
+          "workspace": false,
+          "flags": {
+            "extraneous": false,
+            "invalid": false,
+            "missing": true
+          }
+        }
+      ],
+      "edges": [
+        {
+          "parent": "root",
+          "child": "node_modules/sample-app",
+          "type": "prod"
+        },
+        {
+          "parent": "node_modules/sample-app",
+          "child": "node_modules/missing-pkg",
+          "type": "prod"
+        }
+      ]
+    },
+    "extraneous": {
+      "schemaVersion": 1,
+      "kind": "resolved-tree",
+      "producer": {
+        "name": "resolved-tree-collector",
+        "version": "1.0.0"
+      },
+      "createdAt": "2026-12-15T02:00:00Z",
+      "observedAt": "2026-12-15T02:00:01Z",
+      "reportDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": {
+        "id": "root",
+        "name": "extraneous-project",
+        "version": "1.0.0"
+      },
+      "problems": ["extraneous: stray-pkg@1.0.0"],
+      "instances": [
+        {
+          "id": "node_modules/stray-pkg",
+          "name": "stray-pkg",
+          "version": "1.0.0",
+          "path": "node_modules/stray-pkg",
+          "resolved": "https://registry.npmjs.org/stray-pkg/-/stray-pkg-1.0.0.tgz",
+          "workspace": false,
+          "flags": {
+            "extraneous": true,
+            "invalid": false,
+            "missing": false
+          }
+        }
+      ],
+      "edges": [
+        {
+          "parent": "root",
+          "child": "node_modules/stray-pkg",
+          "type": "prod"
+        }
+      ]
+    },
+    "invalid": {
+      "schemaVersion": 1,
+      "kind": "resolved-tree",
+      "producer": {
+        "name": "resolved-tree-collector",
+        "version": "1.0.0"
+      },
+      "createdAt": "2026-12-15T02:00:00Z",
+      "observedAt": "2026-12-15T02:00:01Z",
+      "reportDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": {
+        "id": "root",
+        "name": "invalid-project",
+        "version": "1.0.0"
+      },
+      "problems": ["invalid: bad-range@9.9.9"],
+      "instances": [
+        {
+          "id": "node_modules/bad-range",
+          "name": "bad-range",
+          "version": "9.9.9",
+          "path": "node_modules/bad-range",
+          "resolved": "https://registry.npmjs.org/bad-range/-/bad-range-9.9.9.tgz",
+          "workspace": false,
+          "flags": {
+            "extraneous": false,
+            "invalid": true,
+            "missing": false
+          }
+        }
+      ],
+      "edges": [
+        {
+          "parent": "root",
+          "child": "node_modules/bad-range",
+          "type": "prod"
+        }
+      ]
+    }
+  }
+}

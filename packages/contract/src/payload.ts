@@ -6,6 +6,7 @@ import { ExceptionEvidenceSchema } from "./exception.js";
 import { LifecycleEvidenceSchema } from "./lifecycle.js";
 import { RemediationSchema } from "./remediation.js";
 import { AdvisorySchema, MetadataSchema } from "./report.js";
+import { ResolvedTreeEvidenceSchema } from "./resolved-tree.js";
 import { SeveritySchema } from "./severity.js";
 import { SourceDescriptorSchema } from "./source.js";
 import { TimestampsSchema } from "./time.js";
@@ -91,8 +92,10 @@ export type DependencyGraph = z.infer<typeof DependencyGraphSchema>;
  * 11 added `verification`, `comparison`, and `outcomes`, so a version-10
  * payload is refused rather than read as an audit with no post-remediation
  * evidence between the host and the page.
+ * 12 added `resolvedTree`, so a version-11 payload is refused rather than read
+ * as an audit with no installed-tree map between the host and the page.
  */
-export const PAYLOAD_SCHEMA_VERSION = 11;
+export const PAYLOAD_SCHEMA_VERSION = 12;
 
 export const PayloadSchema = z.object({
   schemaVersion: z.literal(PAYLOAD_SCHEMA_VERSION),
@@ -141,6 +144,13 @@ export const PayloadSchema = z.object({
    * finding's own severity or remediation is altered.
    */
   outcomes: z.array(OutcomeEntrySchema),
+  /**
+   * What the optional resolved-tree artifact reported, or null when none was
+   * supplied. This map stays separate from the audit-derived graph; neither
+   * replaces the other. Unavailable is a supplied artifact that could not be
+   * used, and the audit still renders.
+   */
+  resolvedTree: ResolvedTreeEvidenceSchema.nullable(),
   timestamps: TimestampsSchema,
   metadata: MetadataSchema,
   findings: z.array(FindingSchema),

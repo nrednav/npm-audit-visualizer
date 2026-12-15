@@ -46,6 +46,7 @@ const payload: Payload = {
   verification: null,
   comparison: null,
   outcomes: [],
+  resolvedTree: null,
   timestamps,
   sources: [
     {
@@ -98,6 +99,7 @@ describe("payload schema", () => {
       verification: null,
       comparison: null,
       outcomes: [],
+      resolvedTree: null,
       timestamps,
       metadata,
       findings: [],
@@ -131,7 +133,7 @@ describe("payload schema", () => {
   });
 
   it("requires the current payload version", () => {
-    expect(PAYLOAD_SCHEMA_VERSION).toBe(11);
+    expect(PAYLOAD_SCHEMA_VERSION).toBe(12);
     expect(PayloadSchema.safeParse(payload).success).toBe(true);
 
     const { schemaVersion: _omitted, ...withoutVersion } = payload;
@@ -350,6 +352,7 @@ describe("decodePayload", () => {
       verification: null,
       comparison: null,
       outcomes: [],
+      resolvedTree: null,
       timestamps,
       metadata: {},
       findings: [],

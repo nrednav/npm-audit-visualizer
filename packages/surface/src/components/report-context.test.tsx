@@ -76,9 +76,21 @@ describe("ReportContext", () => {
   it("shows the source label and the scope counts", () => {
     renderContext([reportSource]);
 
+    expect(screen.getByText("Report scope")).toBeVisible();
     expect(screen.getByText("report.json")).toBeVisible();
     expect(screen.getByText("15")).toBeVisible();
     expect(screen.getByText("Production")).toBeVisible();
+  });
+
+  it("titles the provenance field as its own region when there is provenance to show", () => {
+    renderContext([reportSource]);
+
+    expect(
+      screen.getByRole("heading", { name: "Report provenance" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("region", { name: "Report provenance" }),
+    ).toBeVisible();
   });
 
   it("names the reason the creation time is not supplied, instead of inventing one", () => {
@@ -149,6 +161,9 @@ describe("ReportContext", () => {
 
     expect(screen.getByText("Report scope")).toBeVisible();
     expect(screen.queryByText("Source")).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "Report provenance" }),
+    ).toBeNull();
   });
 });
 

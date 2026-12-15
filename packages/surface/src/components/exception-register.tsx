@@ -219,7 +219,7 @@ export const ExceptionRegister = ({
 
   if (exceptions.status === "unavailable") {
     return (
-      <div className="mt-3 rounded-xl border border-line/70 bg-surface p-3 sm:p-5">
+      <div className="mt-5 rounded-xl border border-line/70 bg-surface p-3 sm:p-5">
         <h3 className="eyebrow text-ink-muted">Exception register</h3>
         <p className="mt-2 break-words text-sm text-ink-muted">
           Unavailable. {exceptions.failure.detail}
@@ -234,7 +234,7 @@ export const ExceptionRegister = ({
   const evaluatedText = readableInstant(evaluatedAt);
 
   return (
-    <div className="mt-3 rounded-xl border border-line/70 bg-surface p-3 sm:p-5">
+    <div className="mt-5 rounded-xl border border-line/70 bg-surface p-3 sm:p-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 className="eyebrow text-ink-muted">Exception register</h3>
         {counts === null ? null : (

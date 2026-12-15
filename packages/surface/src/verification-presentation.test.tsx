@@ -156,6 +156,7 @@ const payloadWith = (options: {
     verification: options.verification ?? null,
     comparison: options.comparison ?? null,
     outcomes: options.outcomes ?? [],
+    resolvedTree: null,
     timestamps: {
       auditTime: unknown("npm audit --json states no creation time"),
       observedAt: unknown("nothing was observed"),

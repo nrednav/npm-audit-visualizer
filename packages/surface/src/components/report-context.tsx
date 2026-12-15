@@ -14,6 +14,7 @@ import { describeAge, describeElapsed } from "src/components/audit-age";
 import { scopeLimits } from "src/components/audit-scope";
 import { ExceptionRegister } from "src/components/exception-register";
 import { readableInstant } from "src/components/readable-instant";
+import { ResolvedTreePanel } from "src/components/resolved-tree-panel";
 import { VerificationPanel } from "src/components/verification-panel";
 
 const DIGEST_PREFIX_LENGTH = 12;
@@ -30,6 +31,7 @@ type ReportContextProps = {
   verification?: Payload["verification"];
   comparison?: Payload["comparison"];
   outcomes?: Payload["outcomes"];
+  resolvedTree?: Payload["resolvedTree"];
   timestamps: Payload["timestamps"];
 };
 
@@ -262,6 +264,7 @@ const ReportContext = (props: ReportContextProps) => {
     verification = null,
     comparison = null,
     outcomes = [],
+    resolvedTree = null,
     timestamps,
   } = props;
   const age = isUnknown(timestamps.auditTime)
@@ -272,136 +275,155 @@ const ReportContext = (props: ReportContextProps) => {
   const entries = Object.entries(metadata.dependencies).filter(
     ([key]) => key !== "total",
   );
+  const hasProvenance =
+    source !== undefined ||
+    lifecycle !== null ||
+    exceptions !== null ||
+    verification !== null ||
+    comparison !== null ||
+    resolvedTree !== null;
 
   return (
-    <section
-      aria-labelledby="scope-heading"
-      className="mt-5 border-y border-line/80 py-3"
-    >
-      {/* Two stacked rows, both top-aligned: how large the report is, and then
+    <div className="mt-5 border-y border-line/80 py-3">
+      <section aria-labelledby="scope-heading">
+        {/* Two stacked rows, both top-aligned: how large the report is, and then
           which report it is. Centring a heading against a seven-row column put
           it in the middle of empty space. */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-baseline lg:gap-8">
-        <h2 id="scope-heading" className="eyebrow shrink-0 text-ink-muted">
-          Report scope
-        </h2>
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-baseline lg:gap-8">
+          <h2 id="scope-heading" className="eyebrow shrink-0 text-ink-muted">
+            Report scope
+          </h2>
 
-        <dl className="grid grid-cols-2 gap-x-5 gap-y-2 sm:grid-cols-3 lg:flex lg:items-baseline lg:gap-8">
-          {entries.map(([key, value]) => (
-            <div key={key} className="flex items-baseline gap-2">
-              <dt className="text-xs text-ink-muted">
-                {DEPENDENCY_LABELS[key] ?? key}
-              </dt>
-              <dd className="num text-sm font-semibold">{value}</dd>
-            </div>
-          ))}
-          <div className="flex items-baseline gap-2 lg:border-l lg:border-line lg:pl-8">
-            <dt className="text-xs text-ink-muted">Total</dt>
-            <dd className="num text-sm font-semibold">
-              {metadata.dependencies.total.toLocaleString("en-US")}
-            </dd>
-          </div>
-        </dl>
-      </div>
-
-      {/* No context, no coverage claim: an absent artifact is not an unknown
-          fact, and the counts above must not be given a scope nobody stated. */}
-      {context === null ? null : (
-        <p className="mt-2 max-w-[96ch] text-pretty text-sm text-ink-muted">
-          {coverageText(context)}
-        </p>
-      )}
-
-      {source === undefined ? null : (
-        /* Seven pairs are read in parallel, not as a sequence, so the field is
-           three columns of structure instead of a seven-row column. */
-        <dl className="mt-3 grid gap-x-5 gap-y-3 border-t border-line/60 pt-3 sm:grid-cols-2 lg:grid-cols-3">
-          {context === null ? null : (
-            <div className="flex min-w-0 flex-col gap-1">
-              <dt className="eyebrow text-ink-muted">Project</dt>
-              {/* A reason is the one thing a truncated value must never hide:
-                  "not supplied (the producer ..." tells a reader nothing. */}
-              <dd className="break-words text-sm font-semibold">
-                {isUnknown(context.projectLabel)
-                  ? `not supplied (${context.projectLabel.unknown})`
-                  : context.projectLabel}
+          <dl className="grid grid-cols-2 gap-x-5 gap-y-2 sm:grid-cols-3 lg:flex lg:items-baseline lg:gap-8">
+            {entries.map(([key, value]) => (
+              <div key={key} className="flex items-baseline gap-2">
+                <dt className="text-xs text-ink-muted">
+                  {DEPENDENCY_LABELS[key] ?? key}
+                </dt>
+                <dd className="num text-sm font-semibold">{value}</dd>
+              </div>
+            ))}
+            <div className="flex items-baseline gap-2 lg:border-l lg:border-line lg:pl-8">
+              <dt className="text-xs text-ink-muted">Total</dt>
+              <dd className="num text-sm font-semibold">
+                {metadata.dependencies.total.toLocaleString("en-US")}
               </dd>
             </div>
-          )}
-          <div className="flex min-w-0 flex-col gap-1">
-            <dt className="eyebrow text-ink-muted">Source</dt>
-            <dd className="break-words text-sm font-semibold">
-              {source.label}
-            </dd>
-          </div>
-          <div className="flex flex-col gap-1">
-            <dt className="eyebrow text-ink-muted">Produced by</dt>
-            <dd className="text-sm">{producerText(source)}</dd>
-          </div>
-          <div className="flex flex-col gap-1">
-            <dt className="eyebrow text-ink-muted">Identity</dt>
-            <dd className="num text-sm" title={source.digest}>
-              {digestText(source.digest)}
-            </dd>
-          </div>
-          <div className="flex flex-col gap-1">
-            <dt className="eyebrow text-ink-muted">Artifact created</dt>
-            <dd className="text-sm">
-              {/* A time the report never stated stays unsaid, never guessed. */}
-              <ProvenanceInstant value={source.createdAt} />
-            </dd>
-          </div>
-          {/* Each of these is a different instant, so each keeps its own name. */}
-          <div className="flex flex-col gap-1">
-            <dt className="eyebrow text-ink-muted">Audit time</dt>
-            <dd className="text-sm">
-              <ProvenanceInstant value={timestamps.auditTime} />
-            </dd>
-            {/* The age names its own origin, so it reads as a statement about
+          </dl>
+        </div>
+
+        {/* No context, no coverage claim: an absent artifact is not an unknown
+          fact, and the counts above must not be given a scope nobody stated. */}
+        {context === null ? null : (
+          <p className="mt-2 max-w-[96ch] text-pretty text-sm text-ink-muted">
+            {coverageText(context)}
+          </p>
+        )}
+      </section>
+
+      {hasProvenance ? (
+        <section
+          aria-labelledby="provenance-heading"
+          className="mt-3 border-t border-line/60 pt-3"
+        >
+          <h2 id="provenance-heading" className="eyebrow text-ink-muted">
+            Report provenance
+          </h2>
+
+          {source === undefined ? null : (
+            /* Seven pairs are read in parallel, not as a sequence, so the field is
+               three columns of structure instead of a seven-row column. */
+            <dl className="mt-3 grid gap-x-5 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+              {context === null ? null : (
+                <div className="flex min-w-0 flex-col gap-1">
+                  <dt className="eyebrow text-ink-muted">Project</dt>
+                  {/* A reason is the one thing a truncated value must never hide:
+                  "not supplied (the producer ..." tells a reader nothing. */}
+                  <dd className="break-words text-sm font-semibold">
+                    {isUnknown(context.projectLabel)
+                      ? `not supplied (${context.projectLabel.unknown})`
+                      : context.projectLabel}
+                  </dd>
+                </div>
+              )}
+              <div className="flex min-w-0 flex-col gap-1">
+                <dt className="eyebrow text-ink-muted">Source</dt>
+                <dd className="break-words text-sm font-semibold">
+                  {source.label}
+                </dd>
+              </div>
+              <div className="flex flex-col gap-1">
+                <dt className="eyebrow text-ink-muted">Produced by</dt>
+                <dd className="text-sm">{producerText(source)}</dd>
+              </div>
+              <div className="flex flex-col gap-1">
+                <dt className="eyebrow text-ink-muted">Identity</dt>
+                <dd className="num text-sm" title={source.digest}>
+                  {digestText(source.digest)}
+                </dd>
+              </div>
+              <div className="flex flex-col gap-1">
+                <dt className="eyebrow text-ink-muted">Artifact created</dt>
+                <dd className="text-sm">
+                  {/* A time the report never stated stays unsaid, never guessed. */}
+                  <ProvenanceInstant value={source.createdAt} />
+                </dd>
+              </div>
+              {/* Each of these is a different instant, so each keeps its own name. */}
+              <div className="flex flex-col gap-1">
+                <dt className="eyebrow text-ink-muted">Audit time</dt>
+                <dd className="text-sm">
+                  <ProvenanceInstant value={timestamps.auditTime} />
+                </dd>
+                {/* The age names its own origin, so it reads as a statement about
                 the timestamp and never as evidence about the project now. */}
-            {age === null ? null : (
-              <dd className="text-xs text-ink-muted">{age}</dd>
-            )}
-          </div>
-          <div className="flex flex-col gap-1">
-            <dt className="eyebrow text-ink-muted">Observed</dt>
-            <dd className="text-sm">
-              <ProvenanceInstant value={timestamps.observedAt} />
-            </dd>
-          </div>
-          <div className="flex flex-col gap-1">
-            <dt className="eyebrow text-ink-muted">Payload built</dt>
-            <dd className="text-sm">
-              <ProvenanceInstant value={timestamps.builtAt} />
-            </dd>
-          </div>
-          {context === null ? null : (
-            <div className="flex flex-col gap-1">
-              <dt className="eyebrow text-ink-muted">Runtime</dt>
-              <dd className="text-sm">{runtimeText(context)}</dd>
+                {age === null ? null : (
+                  <dd className="text-xs text-ink-muted">{age}</dd>
+                )}
+              </div>
+              <div className="flex flex-col gap-1">
+                <dt className="eyebrow text-ink-muted">Observed</dt>
+                <dd className="text-sm">
+                  <ProvenanceInstant value={timestamps.observedAt} />
+                </dd>
+              </div>
+              <div className="flex flex-col gap-1">
+                <dt className="eyebrow text-ink-muted">Payload built</dt>
+                <dd className="text-sm">
+                  <ProvenanceInstant value={timestamps.builtAt} />
+                </dd>
+              </div>
+              {context === null ? null : (
+                <div className="flex flex-col gap-1">
+                  <dt className="eyebrow text-ink-muted">Runtime</dt>
+                  <dd className="text-sm">{runtimeText(context)}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+
+          {lifecycleLines.length === 0 ? null : (
+            <div className="mt-3 max-w-[96ch] space-y-1 text-pretty text-sm text-ink-muted">
+              {lifecycleLines.map((line) => (
+                <p key={line.key} className="whitespace-pre-wrap break-words">
+                  {line.text}
+                </p>
+              ))}
             </div>
           )}
-        </dl>
-      )}
 
-      {lifecycleLines.length === 0 ? null : (
-        <div className="mt-3 max-w-[96ch] space-y-1 text-pretty text-sm text-ink-muted">
-          {lifecycleLines.map((line) => (
-            <p key={line.key} className="whitespace-pre-wrap break-words">
-              {line.text}
-            </p>
-          ))}
-        </div>
-      )}
+          <ExceptionRegister findings={findings} exceptions={exceptions} />
 
-      <ExceptionRegister findings={findings} exceptions={exceptions} />
+          <VerificationPanel
+            verification={verification}
+            comparison={comparison}
+            outcomes={outcomes}
+          />
 
-      <VerificationPanel
-        verification={verification}
-        comparison={comparison}
-        outcomes={outcomes}
-      />
-    </section>
+          <ResolvedTreePanel findings={findings} resolvedTree={resolvedTree} />
+        </section>
+      ) : null}
+    </div>
   );
 };
 

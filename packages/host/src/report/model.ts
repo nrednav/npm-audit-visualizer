@@ -14,6 +14,7 @@ import {
   type Payload,
   type Remediation,
   type ReportedVulnerability,
+  type ResolvedTreeEvidence,
   type Severity,
   type SourceDescriptor,
   severityRank,
@@ -222,6 +223,12 @@ export type BuildInputs = {
    * evidence. Empty when no such evidence was supplied.
    */
   outcomes?: readonly OutcomeEntry[];
+  /**
+   * Already bound and aligned resolved-tree evidence, null when no artifact was
+   * supplied, or unavailable when one was supplied and failed. The build reads
+   * nothing.
+   */
+  resolvedTree?: ResolvedTreeEvidence | null;
 };
 
 export const buildPayload = (
@@ -236,6 +243,7 @@ export const buildPayload = (
     verification: null,
     comparison: null,
     outcomes: [],
+    resolvedTree: null,
   },
 ): Payload => {
   const findings = Object.entries(report.vulnerabilities)
@@ -251,6 +259,7 @@ export const buildPayload = (
     verification: inputs.verification ?? null,
     comparison: inputs.comparison ?? null,
     outcomes: [...(inputs.outcomes ?? [])],
+    resolvedTree: inputs.resolvedTree ?? null,
     timestamps: {
       /**
        * The context artifact is the thing whose job is to say when the audit

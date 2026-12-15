@@ -9,36 +9,39 @@ the behaviour fails the page rather than leaving it wrong.
 The version numbers below exist and answer different questions. None can
 stand in for another.
 
-| Number                       | Lives in               | Answers                                          | Compared against                          |
-| ---------------------------- | ---------------------- | ------------------------------------------------ | ----------------------------------------- |
-| payload `schemaVersion`      | the payload, top level | which payload shape the page can read            | `PAYLOAD_SCHEMA_VERSION` in Contract      |
-| `sources[].schemaVersion`    | a source descriptor    | which version the artifact declared about itself | nothing; recorded, not compared           |
-| context `schemaVersion`      | a context artifact     | which context shape the producer wrote           | `CONTEXT_SCHEMA_VERSION` in Contract      |
-| exception `schemaVersion`    | an exception register  | which exception register shape was written       | `EXCEPTION_SCHEMA_VERSION` in Contract    |
-| verification `schemaVersion` | verification evidence  | which verification shape was written             | `VERIFICATION_SCHEMA_VERSION` in Contract |
-| `auditReportVersion`         | the raw npm report     | which npm report shape the Host accepted         | `SUPPORTED_AUDIT_REPORT_VERSION`          |
-| package version              | `package.json`         | which release of the command you installed       | nothing at runtime                        |
+| Number                        | Lives in               | Answers                                          | Compared against                           |
+| ----------------------------- | ---------------------- | ------------------------------------------------ | ------------------------------------------ |
+| payload `schemaVersion`       | the payload, top level | which payload shape the page can read            | `PAYLOAD_SCHEMA_VERSION` in Contract       |
+| `sources[].schemaVersion`     | a source descriptor    | which version the artifact declared about itself | nothing; recorded, not compared            |
+| context `schemaVersion`       | a context artifact     | which context shape the producer wrote           | `CONTEXT_SCHEMA_VERSION` in Contract       |
+| exception `schemaVersion`     | an exception register  | which exception register shape was written       | `EXCEPTION_SCHEMA_VERSION` in Contract     |
+| verification `schemaVersion`  | verification evidence  | which verification shape was written             | `VERIFICATION_SCHEMA_VERSION` in Contract  |
+| resolved tree `schemaVersion` | resolved-tree evidence | which resolved-tree shape was written            | `RESOLVED_TREE_SCHEMA_VERSION` in Contract |
+| `auditReportVersion`          | the raw npm report     | which npm report shape the Host accepted         | `SUPPORTED_AUDIT_REPORT_VERSION`           |
+| package version               | `package.json`         | which release of the command you installed       | nothing at runtime                         |
 
 ## Artifacts
 
-| Artifact              | Required                                              | Version mismatch                                                                                                                                      | Shape mismatch                                                                                                                     |
-| --------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| npm audit report      | Required. The payload has no valid form without it    | Refused at read time with `unsupported-version`, naming the file, the version it holds, and the version this tool reads                               | Refused at read time with `not-json` or `not-a-report`, naming the source and the paths that could not be read                     |
-| Companion artifacts   | Optional, and only by explicit path: `--context`      | Refused at read time with `unsupported-version`, naming the file, the version it holds, and the version this tool reads                               | Refused at read time with `not-json` or `not-a-context`, naming the source and the paths that could not be read                    |
-| Verification artifact | Optional, and only by explicit path: `--verification` | Degrades to `unavailable` with `unsupported-version`, naming the file, the version it holds, and the version this tool reads; the audit still renders | Degrades to `unavailable` with `not-json` or `not-a-verification-evidence`, naming the source and the paths that could not be read |
-| Previous audit report | Optional, and only by explicit path: `--previous`     | Degrades to `unavailable` with `unsupported-version`, naming the file, the version it holds, and the version this tool reads; the audit still renders | Degrades to `unavailable` with `not-json` or `not-a-report`, naming the source and the paths that could not be read                |
+| Artifact               | Required                                              | Version mismatch                                                                                                                                      | Shape mismatch                                                                                                                     |
+| ---------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| npm audit report       | Required. The payload has no valid form without it    | Refused at read time with `unsupported-version`, naming the file, the version it holds, and the version this tool reads                               | Refused at read time with `not-json` or `not-a-report`, naming the source and the paths that could not be read                     |
+| Companion artifacts    | Optional, and only by explicit path: `--context`      | Refused at read time with `unsupported-version`, naming the file, the version it holds, and the version this tool reads                               | Refused at read time with `not-json` or `not-a-context`, naming the source and the paths that could not be read                    |
+| Verification artifact  | Optional, and only by explicit path: `--verification` | Degrades to `unavailable` with `unsupported-version`, naming the file, the version it holds, and the version this tool reads; the audit still renders | Degrades to `unavailable` with `not-json` or `not-a-verification-evidence`, naming the source and the paths that could not be read |
+| Previous audit report  | Optional, and only by explicit path: `--previous`     | Degrades to `unavailable` with `unsupported-version`, naming the file, the version it holds, and the version this tool reads; the audit still renders | Degrades to `unavailable` with `not-json` or `not-a-report`, naming the source and the paths that could not be read                |
+| Resolved-tree artifact | Optional, and only by explicit path: `--tree`         | Degrades to `unavailable` with `unsupported-version`, naming the file, the version it holds, and the version this tool reads; the audit still renders | Degrades to `unavailable` with `not-json` or `not-a-resolved-tree`, naming the source and the paths that could not be read         |
 
 **Optional means absent, never defaulted.** A payload carries at least one source
 descriptor, and its only kind is the audit report. Companion kinds exist today for
-context, package lifecycle, exception records, verification evidence, and a previous
-audit report. Each is admitted only when its explicit path names it; none is
+context, package lifecycle, exception records, verification evidence, a previous
+audit report, and resolved-tree evidence. Each is admitted only when its explicit path names it; none is
 discovered beside a report by name, because a file that happens to sit nearby is
 not evidence about that report. A context is admitted only when its stated report
 digest matches the report this run read or produced. Verification evidence binds to
 the current report digest, or to both the current and previous report digests when
-its subject is a comparison set. A mismatch is refused with `digest-mismatch`.
-Other companion failures degrade to `unavailable` without blocking the audit, while
-a refused context stops the run.
+its subject is a comparison set. A resolved-tree artifact binds to the current
+report digest. A mismatch is refused with `digest-mismatch`. Other companion
+failures degrade to `unavailable` without blocking the audit, while a refused
+context stops the run.
 
 ## Remediation evidence and outcome labels
 
@@ -56,6 +59,19 @@ finding that is merely absent from a later report. A before-and-after comparison
 states its limits: the reports do not establish that both audits used the same
 severity threshold and dependency scope. See
 [Writing a verification artifact](verification.md).
+
+## Resolved-tree evidence
+
+A resolved tree is a separate map from the audit-derived graph. The audit graph
+carries only the packages npm reported and derives its edges from audit via
+relationships. The resolved tree carries the package instances the toolchain
+resolved from the installed filesystem and their dependency edges. The page
+presents the tree separately and never treats one map as the other.
+
+Alignment keeps unmatched, ambiguous, and version-mismatched findings visible.
+No match is forced. Candidate override scopes are structural candidates for
+external review, never recommendations, and they do not establish version
+compatibility. See the [resolved-tree artifact reference](resolved-tree.md).
 
 ## What a refusal names
 

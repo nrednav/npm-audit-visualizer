@@ -32,6 +32,7 @@ and network. It writes no report file.
 | `-x`, `--exceptions <path>` | path                | none    | no       | Read optional exception records. A failed artifact degrades and the audit still renders.                             |
 | `--previous <path>`         | path                | none    | no       | Read an optional earlier report for before-and-after comparison. A failed file degrades and the audit still renders. |
 | `--verification <path>`     | path                | none    | no       | Read optional post-remediation verification evidence. A failed artifact degrades and the audit still renders.        |
+| `-t`, `--tree <path>`       | path                | none    | no       | Read optional resolved-tree evidence. A failed artifact degrades and the audit still renders.                        |
 | `-p`, `--port <number>`     | integer `0`–`65535` | `1248`  | no       | First port to try. `0` asks the operating system for any free port.                                                  |
 | `--no-open`                 | flag                | open    | no       | Serve the page without launching a browser.                                                                          |
 | `-d`, `--debug`             | flag                | off     | no       | Print the stages the run goes through to stderr.                                                                     |
@@ -47,11 +48,11 @@ connections from other machines.
 
 ## Exit codes
 
-| Code  | Condition                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`   | `--help` printed, or the server stopped cleanly on an interrupt.                                                                                                                                                                                                                                                                                                                                                    |
-| `1`   | Refusal: an unknown option, a stray argument, a port outside `0`–`65535`, an audit that could not produce a valid report, an unreadable or invalid report file, a context that could not be read or that names another report, or a missing surface build. A failed lifecycle, exception, previous-report, or verification artifact does not change this: each degrades to unavailable and the run still exits `0`. |
-| `130` | An interrupt arrived before serving began, including during the audit.                                                                                                                                                                                                                                                                                                                                              |
+| Code  | Condition                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`   | `--help` printed, or the server stopped cleanly on an interrupt.                                                                                                                                                                                                                                                                                                                                                                   |
+| `1`   | Refusal: an unknown option, a stray argument, a port outside `0`–`65535`, an audit that could not produce a valid report, an unreadable or invalid report file, a context that could not be read or that names another report, or a missing surface build. A failed lifecycle, exception, previous-report, verification, or resolved-tree artifact does not change this: each degrades to unavailable and the run still exits `0`. |
+| `130` | An interrupt arrived before serving began, including during the audit.                                                                                                                                                                                                                                                                                                                                                             |
 
 ## Report requirements
 
@@ -151,6 +152,33 @@ The page never claims the project is safe or that a finding was fixed. See
 [Writing a verification artifact](verification.md) for the schema, outcome rules,
 comparison flags, limits, and producer behavior.
 
+## Resolved-tree evidence
+
+A resolved tree records the package instances the toolchain resolved from the
+installed filesystem. It is always an explicit input: `--tree <path>`. It is a
+separate map from the audit-derived graph. The audit graph carries only packages
+npm reported and draws its edges from npm-reported via relationships. The resolved
+tree carries the installed package instances and their dependency edges. Neither
+map replaces the other.
+
+The canonical artifact is JSON with `schemaVersion: 1`, `kind:
+"resolved-tree"`, and a `reportDigest`. The artifact is bound to this report by
+that digest. A mismatch is refused with `digest-mismatch` and the tree is not
+attached. A missing, unreadable, or malformed artifact degrades to unavailable and
+is named on the page and on stderr. The audit still renders.
+
+Each finding is aligned to installed instances of the same package whose version
+falls inside the finding's range. A finding with no same-name instance is
+unmatched. A finding whose instances all fall outside the range is version
+mismatched. A finding with an unreadable range, an empty range, or an unknown
+installed version is ambiguous. No match is forced.
+
+For an aligned finding, the page shows a focused view of its aligned instances,
+their direct consumers, their dependents, and candidate override scopes. A scope
+candidate is a structural choice for external review, never a recommendation. It
+does not establish that the candidate version is compatible, and peer constraints
+and runtime behavior remain unknown.
+
 ## HTTP routes
 
 | Route              | Response                                | Cache                                    |
@@ -166,11 +194,11 @@ response does not describe the served tree.
 
 ## Payload
 
-The `/report.json` route returns a payload with twelve top-level fields.
+The `/report.json` route returns a payload with thirteen top-level fields.
 
 | Field           | Type   | Description                                                        |
 | --------------- | ------ | ------------------------------------------------------------------ |
-| `schemaVersion` | number | The payload contract this document describes. Currently `11`.      |
+| `schemaVersion` | number | The payload contract this document describes. Currently `12`.      |
 | `sources`       | array  | The artifacts this payload was built from. At least one.           |
 | `context`       | object | What the audit covered, or `null` when no artifact was supplied.   |
 | `lifecycle`     | object | Lifecycle evidence: `null`, `available`, or `unavailable`.         |
@@ -178,6 +206,7 @@ The `/report.json` route returns a payload with twelve top-level fields.
 | `verification`  | object | Verification evidence: `null`, `available`, or `unavailable`.      |
 | `comparison`    | object | Previous-report comparison: `null`, `available`, or `unavailable`. |
 | `outcomes`      | array  | Derived outcome labels. Empty when no evidence was supplied.       |
+| `resolvedTree`  | object | Resolved-tree evidence: `null`, `available`, or `unavailable`.     |
 | `timestamps`    | object | Audit, observation, and build instants.                            |
 | `metadata`      | object | Vulnerability and dependency counts.                               |
 | `findings`      | array  | One entry per reported vulnerability, ordered most urgent first.   |
@@ -200,7 +229,9 @@ Version `10` added `exceptions`, so a payload that states nothing about exceptio
 evidence is refused rather than read as an audit with no exception register.
 Version `11` added `verification`, `comparison`, and `outcomes`, so a payload
 that states nothing about post-remediation evidence is refused rather than read as
-an audit with no verification or comparison.
+an audit with no verification or comparison. Version `12` added `resolvedTree`,
+so a payload that states nothing about installed-tree evidence is refused rather
+than read as an audit with no resolved-tree map.
 Each change moved the version, and a payload from an earlier version is refused by
 name rather than read as if it carried the new shape. The versions a payload
 mentions are compared below.

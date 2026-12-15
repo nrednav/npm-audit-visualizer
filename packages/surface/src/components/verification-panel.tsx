@@ -420,7 +420,7 @@ export const VerificationPanel = ({
     outcomes.length > 0 || comparison?.status === "available";
 
   return (
-    <div className="mt-3 rounded-xl border border-line/70 bg-surface p-3 sm:p-5">
+    <div className="mt-5 rounded-xl border border-line/70 bg-surface p-3 sm:p-5">
       <h3 className="eyebrow text-ink-muted">Verification evidence</h3>
 
       {verification === null ? (

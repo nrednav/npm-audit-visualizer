@@ -151,6 +151,7 @@ const payloadWith = (lifecycle: Payload["lifecycle"]): Payload =>
     verification: null,
     comparison: null,
     outcomes: [],
+    resolvedTree: null,
     timestamps: {
       auditTime: { unknown: "npm audit --json states no creation time" },
       observedAt: { unknown: "nothing was observed" },

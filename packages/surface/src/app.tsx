@@ -63,6 +63,7 @@ const AuditWorkspace = () => {
           verification={payload.verification}
           comparison={payload.comparison}
           outcomes={payload.outcomes}
+          resolvedTree={payload.resolvedTree}
           timestamps={payload.timestamps}
         />
 

@@ -32,6 +32,7 @@ const emptyPayload: Payload = {
   verification: null,
   comparison: null,
   outcomes: [],
+  resolvedTree: null,
   timestamps: loadedPayload.timestamps,
   metadata: {
     vulnerabilities: {

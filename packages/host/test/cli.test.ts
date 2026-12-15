@@ -961,6 +961,18 @@ type VerificationBody = {
     outcome: string;
     basis: string;
   }>;
+  resolvedTree:
+    | {
+        status: "available";
+        artifact: { reportDigest: string; instances: Array<{ name: string }> };
+        alignment: { findings: Record<string, { state: string }> };
+      }
+    | {
+        status: "unavailable";
+        artifactLabel: string;
+        failure: { kind: string; detail: string };
+      }
+    | null;
   metadata: { vulnerabilities: { total: number } };
   findings: Array<{ id: string }>;
 };
@@ -1219,6 +1231,82 @@ describe("run with remediation evidence", () => {
       ),
     ]);
     expect(attributed.body.verification?.status).toBe("available");
+  });
+});
+
+describe("run with resolved-tree evidence", () => {
+  const treeFor = (reportDigest: string) => ({
+    schemaVersion: 1,
+    kind: "resolved-tree",
+    producer: { name: "resolved-tree-collector", version: "1.0.0" },
+    createdAt: "2026-12-15T02:00:00Z",
+    observedAt: "2026-12-15T02:00:01Z",
+    reportDigest,
+    root: { id: "root", name: "sample", version: "1.0.0" },
+    problems: [],
+    instances: [
+      {
+        id: "node_modules/semver",
+        name: "semver",
+        version: "7.3.5",
+        path: "node_modules/semver",
+        resolved: "https://registry.npmjs.org/semver/-/semver-7.3.5.tgz",
+        workspace: false,
+        flags: { extraneous: false, invalid: false, missing: false },
+      },
+    ],
+    edges: [{ parent: "root", child: "node_modules/semver", type: "prod" }],
+  });
+
+  it("binds and aligns a resolved tree with the report", async () => {
+    const reportPath = fixturePath("few-vulnerabilities-audit-report");
+    const digest = await reportDigestOf(reportPath);
+    const treePath = await writeException(
+      "resolved-tree.json",
+      treeFor(digest),
+    );
+    const { body, sink } = await serveArgs([
+      "--file",
+      reportPath,
+      "--tree",
+      treePath,
+    ]);
+
+    expect(body.resolvedTree?.status).toBe("available");
+    if (body.resolvedTree?.status !== "available") {
+      return;
+    }
+
+    expect(body.resolvedTree.alignment.findings.semver?.state).toBe("aligned");
+    expect(body.resolvedTree.alignment.findings.nodemon?.state).toBe(
+      "unmatched",
+    );
+    expect(body.findings).toHaveLength(3);
+    expect(sink.err).toEqual([]);
+  });
+
+  it("names a failed resolved-tree artifact and still serves the audit", async () => {
+    const missing = path.join(tmpdir(), "nav-absent-resolved-tree.json");
+    const { body, sink } = await serveArgs([
+      "--file",
+      fixturePath("few-vulnerabilities-audit-report"),
+      "--tree",
+      missing,
+    ]);
+
+    expect(body.resolvedTree?.status).toBe("unavailable");
+    if (body.resolvedTree?.status !== "unavailable") {
+      return;
+    }
+
+    expect(body.resolvedTree.failure.kind).toBe("missing");
+    expect(body.resolvedTree.artifactLabel).toBe(
+      "nav-absent-resolved-tree.json",
+    );
+    expect(body.findings).toHaveLength(3);
+    expect(sink.err.join("\n")).toContain(
+      "Resolved-tree evidence is unavailable",
+    );
   });
 });
 
