@@ -9,6 +9,9 @@ export const FIXTURE_PAYLOAD: Payload = {
   context: null,
   lifecycle: null,
   exceptions: null,
+  verification: null,
+  comparison: null,
+  outcomes: [],
   timestamps: {
     auditTime: { unknown: "npm audit --json states no creation time" },
     observedAt: { unknown: "nothing was observed" },

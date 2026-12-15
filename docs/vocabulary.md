@@ -35,21 +35,25 @@ use these words in these senses only.
 
 ## Lifecycle and accepted risk
 
-| Word                    | Means                                                                                                      | Does not mean                                                         |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Exception               | A person's documented decision to accept a finding for a stated period and reason.                         | A resolution, a fix, or proof that the risk is acceptable.            |
-| Accepted                | A matched exception in an in-force state: active, review due, or no expiry.                                | Fixed, resolved, safe, or removed from the reported finding count.    |
-| Expired                 | A matched, active exception at or after its effective expiry instant.                                      | Deleted, fixed, or no longer reported.                                |
-| Review due              | A matched, active exception at or after its effective review date and before expiry.                       | Expired, failed, or a new finding.                                    |
-| No expiry               | A matched, active exception with no effective expiry and a review date that is not due.                    | Permanent approval, or an unstated claim that the risk never expires. |
-| Disabled                | A record the source marks `active: false`. It stays visible and is never in force.                         | Deleted, resolved, or absent from the register.                       |
-| Unmatched               | A record that matches no finding by advisory identity, package name, and range context.                    | A finding with no exception, or an error.                             |
-| Ambiguous               | A record that could apply to more than one finding, or whose range context cannot be compared certainly.   | A matched exception, or a chosen winner.                              |
-| Duplicate               | Another record in the same snapshot shares the record id or the normalized advisory-plus-package identity. | A renewal across history.                                             |
-| Renewed                 | Supplied history contains an entry for the same exception id.                                              | Proved by a single current file, or inferred from a new expiry date.  |
-| Reachability evidence   | A state, its evidence text, and the evidence origin. An asserted state is a claim, not proof.              | Proof that vulnerable code is or is not callable.                     |
-| No longer reported      | A later report does not contain the finding.                                                               | Fixed, verified, or resolved.                                         |
-| Verification incomplete | Evidence for an outcome is missing, partial, or from one source only.                                      | A failure, or a pass.                                                 |
+| Word                    | Means                                                                                                        | Does not mean                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| Exception               | A person's documented decision to accept a finding for a stated period and reason.                           | A resolution, a fix, or proof that the risk is acceptable.            |
+| Accepted                | A matched exception in an in-force state: active, review due, or no expiry.                                  | Fixed, resolved, safe, or removed from the reported finding count.    |
+| Expired                 | A matched, active exception at or after its effective expiry instant.                                        | Deleted, fixed, or no longer reported.                                |
+| Review due              | A matched, active exception at or after its effective review date and before expiry.                         | Expired, failed, or a new finding.                                    |
+| No expiry               | A matched, active exception with no effective expiry and a review date that is not due.                      | Permanent approval, or an unstated claim that the risk never expires. |
+| Disabled                | A record the source marks `active: false`. It stays visible and is never in force.                           | Deleted, resolved, or absent from the register.                       |
+| Unmatched               | A record that matches no finding by advisory identity, package name, and range context.                      | A finding with no exception, or an error.                             |
+| Ambiguous               | A record that could apply to more than one finding, or whose range context cannot be compared certainly.     | A matched exception, or a chosen winner.                              |
+| Duplicate               | Another record in the same snapshot shares the record id or the normalized advisory-plus-package identity.   | A renewal across history.                                             |
+| Renewed                 | Supplied history contains an entry for the same exception id.                                                | Proved by a single current file, or inferred from a new expiry date.  |
+| Reachability evidence   | A state, its evidence text, and the evidence origin. An asserted state is a claim, not proof.                | Proof that vulnerable code is or is not callable.                     |
+| No longer reported      | A later report does not contain the finding.                                                                 | Fixed, verified, or resolved.                                         |
+| Still reported          | The finding appears in both reports, or the audit-status check states it is still reported.                  | A new finding, or proof that remediation failed.                      |
+| Exception documented    | An in-force exception record matches the finding.                                                            | Fixed, safe, or no longer reported.                                   |
+| Rolled back             | The resolved-tree check states the tree returned to its pre-remediation version after an attempt.            | Reverted automatically, or a finding that is no longer reported.      |
+| Verification evidence   | An artifact that records observed post-remediation checks with their evidence, source, and observation time. | Proof that the project is safe, or a passing compatibility verdict.   |
+| Verification incomplete | Evidence for an outcome is missing, partial, or from one source only.                                        | A failure, or a pass.                                                 |
 
 ## Scope and view
 

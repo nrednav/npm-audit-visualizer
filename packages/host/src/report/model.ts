@@ -1,6 +1,7 @@
 import {
   type Advisory,
   type AuditReport,
+  type ComparisonEvidence,
   type Context,
   type DependencyGraph,
   type ExceptionEvidence,
@@ -8,6 +9,7 @@ import {
   type GraphEdge,
   type GraphNode,
   type LifecycleEvidence,
+  type OutcomeEntry,
   PAYLOAD_SCHEMA_VERSION,
   type Payload,
   type Remediation,
@@ -16,6 +18,7 @@ import {
   type SourceDescriptor,
   severityRank,
   type Timestamps,
+  type VerificationEvidence,
 } from "@npm-audit-visualizer/contract";
 
 const isAdvisory = (entry: unknown): entry is Advisory =>
@@ -204,6 +207,21 @@ export type BuildInputs = {
    * changed after this decision.
    */
   exceptions: ExceptionEvidence | null;
+  /**
+   * Already bound verification evidence, null when no artifact was supplied, or
+   * unavailable when one was supplied and failed. The build reads nothing.
+   */
+  verification?: VerificationEvidence | null;
+  /**
+   * Already acquired comparison evidence, null when no previous report was
+   * supplied, or unavailable when a supplied report could not be read.
+   */
+  comparison?: ComparisonEvidence | null;
+  /**
+   * Outcomes derived by the host from comparison, verification, and exception
+   * evidence. Empty when no such evidence was supplied.
+   */
+  outcomes?: readonly OutcomeEntry[];
 };
 
 export const buildPayload = (
@@ -215,6 +233,9 @@ export const buildPayload = (
     context: null,
     lifecycle: null,
     exceptions: null,
+    verification: null,
+    comparison: null,
+    outcomes: [],
   },
 ): Payload => {
   const findings = Object.entries(report.vulnerabilities)
@@ -227,6 +248,9 @@ export const buildPayload = (
     context: inputs.context,
     lifecycle: inputs.lifecycle,
     exceptions: inputs.exceptions,
+    verification: inputs.verification ?? null,
+    comparison: inputs.comparison ?? null,
+    outcomes: [...(inputs.outcomes ?? [])],
     timestamps: {
       /**
        * The context artifact is the thing whose job is to say when the audit

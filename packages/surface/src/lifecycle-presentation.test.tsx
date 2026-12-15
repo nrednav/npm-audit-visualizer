@@ -148,6 +148,9 @@ const payloadWith = (lifecycle: Payload["lifecycle"]): Payload =>
     context: null,
     lifecycle,
     exceptions: null,
+    verification: null,
+    comparison: null,
+    outcomes: [],
     timestamps: {
       auditTime: { unknown: "npm audit --json states no creation time" },
       observedAt: { unknown: "nothing was observed" },

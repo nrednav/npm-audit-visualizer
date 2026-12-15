@@ -34,6 +34,11 @@ import {
   type TemporaryAssets,
   waitFor,
 } from "./support.js";
+import {
+  completeChecks,
+  suppliedAttribution,
+  artifactOf as verificationArtifactOf,
+} from "./verification-fixtures.js";
 
 let assets: TemporaryAssets;
 
@@ -919,6 +924,301 @@ describe("run with exceptions", () => {
 
     sink.controller.abort();
     expect(await done).toBe(0);
+  });
+});
+
+type VerificationBody = {
+  verification:
+    | {
+        status: "available";
+        artifact: {
+          data: { checks: Record<string, { state: string } | undefined> };
+        };
+      }
+    | {
+        status: "unavailable";
+        artifactLabel: string;
+        failure: { kind: string; detail: string };
+      }
+    | null;
+  comparison:
+    | {
+        status: "available";
+        previousLabel: string;
+        counts: { new: number; persistent: number; noLongerReported: number };
+        entries: Array<{ key: string; classification: string }>;
+        limitations: string[];
+      }
+    | {
+        status: "unavailable";
+        artifactLabel: string;
+        failure: { kind: string; detail: string };
+      }
+    | null;
+  outcomes: Array<{
+    key: string;
+    name: string;
+    outcome: string;
+    basis: string;
+  }>;
+  metadata: { vulnerabilities: { total: number } };
+  findings: Array<{ id: string }>;
+};
+
+const serveArgs = async (
+  args: string[],
+): Promise<{ body: VerificationBody; sink: Harness }> => {
+  const sink = harness();
+  const done = run([...args, "--port", "0", "--no-open"], sink.io);
+  const address = await addressOf(sink);
+  const body = (await (
+    await fetch(address + "/report.json")
+  ).json()) as VerificationBody;
+
+  sink.controller.abort();
+  expect(await done).toBe(0);
+
+  return { body, sink };
+};
+
+describe("run with remediation evidence", () => {
+  it("compares an optional previous report without calling a missing finding fixed", async () => {
+    const { body } = await serveArgs([
+      "--file",
+      fixturePath("few-vulnerabilities-audit-report"),
+      "--previous",
+      fixturePath("many-vulnerabilities-audit-report"),
+    ]);
+
+    expect(body.comparison?.status).toBe("available");
+    if (body.comparison?.status !== "available") {
+      return;
+    }
+
+    expect(body.comparison.previousLabel).toBe(
+      "many-vulnerabilities-audit-report.json",
+    );
+    expect(body.comparison.counts).toEqual({
+      new: 2,
+      persistent: 1,
+      noLongerReported: 91,
+    });
+    expect(
+      body.comparison.entries.find((entry) => entry.key === "semver")
+        ?.classification,
+    ).toBe("persistent");
+    expect(body.comparison.limitations.join(" ")).toContain(
+      "severity threshold",
+    );
+    expect(body.comparison.limitations.join(" ")).toContain("called fixed");
+    expect(
+      body.outcomes.filter((entry) => entry.outcome === "NO_LONGER_REPORTED"),
+    ).toHaveLength(91);
+    expect(
+      body.outcomes.filter((entry) => entry.outcome === "STILL_REPORTED"),
+    ).toHaveLength(1);
+    expect(body.metadata.vulnerabilities.total).toBe(3);
+    expect(body.verification).toBeNull();
+  });
+
+  it("names a failed previous report and still serves the audit", async () => {
+    const missing = path.join(tmpdir(), "nav-absent-previous-evidence.json");
+    const { body, sink } = await serveArgs([
+      "--file",
+      fixturePath("few-vulnerabilities-audit-report"),
+      "--previous",
+      missing,
+    ]);
+
+    expect(body.comparison?.status).toBe("unavailable");
+    if (body.comparison?.status !== "unavailable") {
+      return;
+    }
+
+    expect(body.comparison.failure.kind).toBe("missing");
+    expect(body.comparison.artifactLabel).toBe(
+      "nav-absent-previous-evidence.json",
+    );
+    expect(body.comparison.failure.detail).not.toContain(
+      tmpdir().replace(/^\//, ""),
+    );
+    expect(body.outcomes).toEqual([]);
+    expect(body.findings).toHaveLength(3);
+    expect(body.metadata.vulnerabilities.total).toBe(3);
+    expect(sink.err.join("\n")).toContain("Comparison evidence is unavailable");
+  });
+
+  it("serves verification evidence with separate checks and honest outcomes", async () => {
+    const reportPath = fixturePath("few-vulnerabilities-audit-report");
+    const digest = await reportDigestOf(reportPath);
+    const checks = completeChecks({
+      auditStatus: {
+        ...completeChecks().auditStatus!,
+        state: "still-reported",
+      },
+    });
+    const verificationPath = await writeException(
+      "verification.json",
+      verificationArtifactOf({
+        subject: { kind: "report", digest },
+        checks,
+      }),
+    );
+    const { body, sink } = await serveArgs([
+      "--file",
+      reportPath,
+      "--verification",
+      verificationPath,
+    ]);
+
+    expect(body.verification?.status).toBe("available");
+    if (body.verification?.status !== "available") {
+      return;
+    }
+
+    expect(body.verification.artifact.data.checks.tests?.state).toBe("pass");
+    expect(body.verification.artifact.data.checks.auditStatus?.state).toBe(
+      "still-reported",
+    );
+    expect(body.comparison).toBeNull();
+    expect(body.outcomes).toHaveLength(3);
+    expect(
+      body.outcomes.every((entry) => entry.outcome === "STILL_REPORTED"),
+    ).toBe(true);
+    expect(body.findings).toHaveLength(3);
+    expect(body.metadata.vulnerabilities.total).toBe(3);
+    expect(sink.err).toEqual([]);
+  });
+
+  it("refuses verification evidence for another report without blocking the audit", async () => {
+    const reportPath = fixturePath("few-vulnerabilities-audit-report");
+    const verificationPath = await writeException(
+      "verification.json",
+      verificationArtifactOf({
+        subject: {
+          kind: "report",
+          digest: `sha256:${"b".repeat(64)}`,
+        },
+      }),
+    );
+    const { body, sink } = await serveArgs([
+      "--file",
+      reportPath,
+      "--verification",
+      verificationPath,
+    ]);
+
+    expect(body.verification?.status).toBe("unavailable");
+    if (body.verification?.status !== "unavailable") {
+      return;
+    }
+
+    expect(body.verification.failure.kind).toBe("digest-mismatch");
+    expect(body.verification.failure.detail).not.toContain(
+      tmpdir().replace(/^\//, ""),
+    );
+    expect(body.outcomes).toEqual([]);
+    expect(body.findings).toHaveLength(3);
+    expect(sink.err.join("\n")).toContain(
+      "Verification evidence is unavailable",
+    );
+  });
+
+  it("binds a comparison-scoped artifact to both reports", async () => {
+    const reportPath = fixturePath("few-vulnerabilities-audit-report");
+    const previousPath = fixturePath("many-vulnerabilities-audit-report");
+    const currentDigest = await reportDigestOf(reportPath);
+    const previousDigest = await reportDigestOf(previousPath);
+    const matching = await writeException(
+      "matching-verification.json",
+      verificationArtifactOf({
+        subject: {
+          kind: "comparison",
+          reportDigest: currentDigest,
+          previousReportDigest: previousDigest,
+        },
+      }),
+    );
+    const mismatched = await writeException(
+      "mismatched-verification.json",
+      verificationArtifactOf({
+        subject: {
+          kind: "comparison",
+          reportDigest: currentDigest,
+          previousReportDigest: `sha256:${"c".repeat(64)}`,
+        },
+      }),
+    );
+
+    const admitted = await serveArgs([
+      "--file",
+      reportPath,
+      "--previous",
+      previousPath,
+      "--verification",
+      matching,
+    ]);
+    expect(admitted.body.verification?.status).toBe("available");
+    expect(admitted.body.comparison?.status).toBe("available");
+
+    const refused = await serveArgs([
+      "--file",
+      reportPath,
+      "--previous",
+      previousPath,
+      "--verification",
+      mismatched,
+    ]);
+    expect(refused.body.verification?.status).toBe("unavailable");
+    expect(
+      refused.body.verification?.status === "unavailable" &&
+        refused.body.verification.failure.kind,
+    ).toBe("digest-mismatch");
+    expect(refused.body.findings).toHaveLength(3);
+  });
+
+  it("turns a partial verification artifact into an incomplete outcome", async () => {
+    const reportPath = fixturePath("few-vulnerabilities-audit-report");
+    const digest = await reportDigestOf(reportPath);
+    const checks = completeChecks();
+    delete checks.tests;
+    const verificationPath = await writeException(
+      "partial-verification.json",
+      verificationArtifactOf({
+        subject: { kind: "report", digest },
+        checks,
+      }),
+    );
+    const { body } = await serveArgs([
+      "--file",
+      reportPath,
+      "--verification",
+      verificationPath,
+    ]);
+
+    expect(body.verification?.status).toBe("available");
+    expect(body.outcomes).toHaveLength(3);
+    expect(
+      body.outcomes.every(
+        (entry) => entry.outcome === "VERIFICATION_INCOMPLETE",
+      ),
+    ).toBe(true);
+
+    const attributed = await serveArgs([
+      "--file",
+      reportPath,
+      "--verification",
+      await writeException(
+        "operator-verification.json",
+        verificationArtifactOf({
+          subject: { kind: "report", digest },
+          checks: completeChecks({
+            operatorAttribution: suppliedAttribution,
+          }),
+        }),
+      ),
+    ]);
+    expect(attributed.body.verification?.status).toBe("available");
   });
 });
 

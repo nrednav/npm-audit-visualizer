@@ -14,6 +14,7 @@ import { describeAge, describeElapsed } from "src/components/audit-age";
 import { scopeLimits } from "src/components/audit-scope";
 import { ExceptionRegister } from "src/components/exception-register";
 import { readableInstant } from "src/components/readable-instant";
+import { VerificationPanel } from "src/components/verification-panel";
 
 const DIGEST_PREFIX_LENGTH = 12;
 
@@ -26,6 +27,9 @@ type ReportContextProps = {
   lifecycle?: LifecycleEvidence | null;
   /** Absent means no exception register was supplied. */
   exceptions?: ExceptionEvidence | null;
+  verification?: Payload["verification"];
+  comparison?: Payload["comparison"];
+  outcomes?: Payload["outcomes"];
   timestamps: Payload["timestamps"];
 };
 
@@ -255,6 +259,9 @@ const ReportContext = (props: ReportContextProps) => {
     context,
     lifecycle = null,
     exceptions = null,
+    verification = null,
+    comparison = null,
+    outcomes = [],
     timestamps,
   } = props;
   const age = isUnknown(timestamps.auditTime)
@@ -388,6 +395,12 @@ const ReportContext = (props: ReportContextProps) => {
       )}
 
       <ExceptionRegister findings={findings} exceptions={exceptions} />
+
+      <VerificationPanel
+        verification={verification}
+        comparison={comparison}
+        outcomes={outcomes}
+      />
     </section>
   );
 };

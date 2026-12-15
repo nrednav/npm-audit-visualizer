@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ComparisonEvidenceSchema } from "./comparison.js";
 import { ContextSchema } from "./context.js";
 import { DerivationSchema } from "./evidence.js";
 import { ExceptionEvidenceSchema } from "./exception.js";
@@ -8,6 +9,10 @@ import { AdvisorySchema, MetadataSchema } from "./report.js";
 import { SeveritySchema } from "./severity.js";
 import { SourceDescriptorSchema } from "./source.js";
 import { TimestampsSchema } from "./time.js";
+import {
+  OutcomeEntrySchema,
+  VerificationEvidenceSchema,
+} from "./verification.js";
 
 /**
  * Where the host serves the payload and where the surface fetches it. Stated
@@ -83,8 +88,11 @@ export type DependencyGraph = z.infer<typeof DependencyGraphSchema>;
  * audit whose maintenance evidence is unstated everywhere the reader looks.
  * 10 added `exceptions`, so a version-9 payload is refused rather than read as
  * an audit with no accepted-risk evidence between the host and the page.
+ * 11 added `verification`, `comparison`, and `outcomes`, so a version-10
+ * payload is refused rather than read as an audit with no post-remediation
+ * evidence between the host and the page.
  */
-export const PAYLOAD_SCHEMA_VERSION = 10;
+export const PAYLOAD_SCHEMA_VERSION = 11;
 
 export const PayloadSchema = z.object({
   schemaVersion: z.literal(PAYLOAD_SCHEMA_VERSION),
@@ -115,6 +123,24 @@ export const PayloadSchema = z.object({
    * accepted finding is never encoded as remediation by this field.
    */
   exceptions: ExceptionEvidenceSchema.nullable(),
+  /**
+   * What the optional verification artifact observed, or null when none was
+   * supplied. Unavailable is a supplied artifact that could not be used. A
+   * check never becomes proof that the project is safe.
+   */
+  verification: VerificationEvidenceSchema.nullable(),
+  /**
+   * How the optional previous audit report compares with this one, or null when
+   * no previous report was supplied. Unavailable is a supplied report that
+   * could not be read.
+   */
+  comparison: ComparisonEvidenceSchema.nullable(),
+  /**
+   * Derived outcomes for findings when verification or comparison evidence is
+   * present. Empty when neither was supplied; always a separate list so no
+   * finding's own severity or remediation is altered.
+   */
+  outcomes: z.array(OutcomeEntrySchema),
   timestamps: TimestampsSchema,
   metadata: MetadataSchema,
   findings: z.array(FindingSchema),

@@ -173,6 +173,9 @@ const payloadWith = (
     context: null,
     lifecycle: null,
     exceptions,
+    verification: null,
+    comparison: null,
+    outcomes: [],
     timestamps: {
       auditTime: unknown("npm audit --json states no creation time"),
       observedAt: unknown("nothing was observed"),

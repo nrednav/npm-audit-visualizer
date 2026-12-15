@@ -43,6 +43,9 @@ const payload: Payload = {
   context: null,
   lifecycle: null,
   exceptions: null,
+  verification: null,
+  comparison: null,
+  outcomes: [],
   timestamps,
   sources: [
     {
@@ -92,6 +95,9 @@ describe("payload schema", () => {
       context: null,
       lifecycle: null,
       exceptions: null,
+      verification: null,
+      comparison: null,
+      outcomes: [],
       timestamps,
       metadata,
       findings: [],
@@ -125,7 +131,7 @@ describe("payload schema", () => {
   });
 
   it("requires the current payload version", () => {
-    expect(PAYLOAD_SCHEMA_VERSION).toBe(10);
+    expect(PAYLOAD_SCHEMA_VERSION).toBe(11);
     expect(PayloadSchema.safeParse(payload).success).toBe(true);
 
     const { schemaVersion: _omitted, ...withoutVersion } = payload;
@@ -341,6 +347,9 @@ describe("decodePayload", () => {
       context: null,
       lifecycle: null,
       exceptions: null,
+      verification: null,
+      comparison: null,
+      outcomes: [],
       timestamps,
       metadata: {},
       findings: [],
@@ -391,6 +400,69 @@ describe("decodePayload", () => {
       },
     });
     expect(result.success).toBe(true);
+  });
+
+  it("requires verification, comparison, and outcomes fields", () => {
+    const { verification: _verification, ...withoutVerification } = payload;
+    const { comparison: _comparison, ...withoutComparison } = payload;
+    const { outcomes: _outcomes, ...withoutOutcomes } = payload;
+
+    expect(PayloadSchema.safeParse(withoutVerification).success).toBe(false);
+    expect(PayloadSchema.safeParse(withoutComparison).success).toBe(false);
+    expect(PayloadSchema.safeParse(withoutOutcomes).success).toBe(false);
+  });
+
+  it("accepts unavailable verification and comparison evidence beside the audit", () => {
+    const result = PayloadSchema.safeParse({
+      ...payload,
+      verification: {
+        status: "unavailable",
+        artifactLabel: "verification.json",
+        failure: {
+          kind: "not-a-verification-evidence",
+          detail: "verification.json is not a verification artifact.",
+        },
+      },
+      comparison: {
+        status: "unavailable",
+        artifactLabel: "previous.json",
+        failure: {
+          kind: "missing",
+          detail: "No file exists at previous.json.",
+        },
+      },
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it("accepts the five outcome labels and refuses another label", () => {
+    const result = PayloadSchema.safeParse({
+      ...payload,
+      outcomes: [
+        {
+          key: "brace-expansion",
+          name: "brace-expansion",
+          outcome: "STILL_REPORTED",
+          basis: "The finding appears in both reports.",
+        },
+      ],
+    });
+
+    expect(result.success).toBe(true);
+    expect(
+      PayloadSchema.safeParse({
+        ...payload,
+        outcomes: [
+          {
+            key: "brace-expansion",
+            name: "brace-expansion",
+            outcome: "FIXED",
+            basis: "not an allowed outcome",
+          },
+        ],
+      }).success,
+    ).toBe(false);
   });
 
   it("calls a non-object a shape failure rather than a version mismatch", () => {

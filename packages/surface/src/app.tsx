@@ -60,6 +60,9 @@ const AuditWorkspace = () => {
           context={payload.context}
           lifecycle={payload.lifecycle}
           exceptions={payload.exceptions}
+          verification={payload.verification}
+          comparison={payload.comparison}
+          outcomes={payload.outcomes}
           timestamps={payload.timestamps}
         />
 

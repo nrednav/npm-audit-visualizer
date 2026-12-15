@@ -6,6 +6,7 @@ import type {
   Timestamps,
 } from "@npm-audit-visualizer/contract";
 import { type AuditResult, describeAuditFailure } from "./report/audit.js";
+import { acquireComparison } from "./report/comparison.js";
 import {
   bindContext,
   describeContextBindFailure,
@@ -15,8 +16,10 @@ import {
 import { acquireExceptions, exceptionFindingsOf } from "./report/exceptions.js";
 import { acquireLifecycle } from "./report/lifecycle.js";
 import { buildPayload } from "./report/model.js";
+import { evaluateOutcomes } from "./report/outcomes.js";
 import { describeReadFailure, readReport } from "./report/read.js";
 import { sourceOfAudit, sourceOfFile } from "./report/source.js";
+import { acquireVerification } from "./report/verification.js";
 import { describeServeFailure, startServing } from "./serve/server.js";
 
 export const DEFAULT_PORT = 1248;
@@ -27,6 +30,7 @@ const USAGE = `npm-audit-visualizer — audit the current project and read the r
 Usage
   npm-audit-visualizer [--file <report.json>] [--context <context.json>]
                       [--lifecycle <lifecycle.json>] [--exceptions <path>]
+                      [--previous <report.json>] [--verification <path>]
 
 Runs "npm audit --json" in the current directory, then serves the findings.
 
@@ -45,6 +49,15 @@ Options
                       assertions. Canonical JSON is read from any name; a .nsprc
                       or audit-ci file name selects its adapter. A failed
                       artifact is named on the page and the audit still renders.
+      --previous <path>
+                      Read an optional previous audit report to compare with
+                      this report. A missing or unreadable report is named on
+                      the page and the audit still renders.
+      --verification <path>
+                      Read an optional verification artifact observed after a
+                      remediation attempt. Each check stays separate. A missing
+                      or unreadable artifact is named on the page and the audit
+                      still renders.
   -p, --port <number> First port to try, 0 for any free port. Default ${DEFAULT_PORT}.
       --no-open       Serve the page without opening a browser.
   -d, --debug         Print the stages the run goes through.
@@ -72,6 +85,8 @@ type Options = {
   context: string | null;
   lifecycle: string | null;
   exceptions: string | null;
+  previous: string | null;
+  verification: string | null;
   port: number;
   open: boolean;
   debug: boolean;
@@ -100,6 +115,8 @@ const parse = (argv: string[]): Intent => {
     context?: string;
     lifecycle?: string;
     exceptions?: string;
+    previous?: string;
+    verification?: string;
     port?: string;
     open?: boolean;
     "no-open"?: boolean;
@@ -117,6 +134,8 @@ const parse = (argv: string[]): Intent => {
         context: { type: "string", short: "c" },
         lifecycle: { type: "string", short: "l" },
         exceptions: { type: "string", short: "x" },
+        previous: { type: "string" },
+        verification: { type: "string" },
         port: { type: "string", short: "p" },
         open: { type: "boolean" },
         "no-open": { type: "boolean" },
@@ -174,6 +193,14 @@ const parse = (argv: string[]): Intent => {
         values.exceptions === undefined || values.exceptions.trim() === ""
           ? null
           : values.exceptions,
+      previous:
+        values.previous === undefined || values.previous.trim() === ""
+          ? null
+          : values.previous,
+      verification:
+        values.verification === undefined || values.verification.trim() === ""
+          ? null
+          : values.verification,
       port,
       open: values.open !== false && values["no-open"] !== true,
       debug: values.debug === true,
@@ -295,6 +322,42 @@ export const run = async (argv: string[], io: CliIo): Promise<number> => {
     io.err(exceptions.warning);
   }
 
+  if (options.previous !== null && options.debug) {
+    io.out(`Reading ${options.previous}`);
+  }
+
+  const comparison = await acquireComparison(options.previous, report);
+
+  if (comparison.warning !== null) {
+    io.err(comparison.warning);
+  }
+
+  if (options.verification !== null && options.debug) {
+    io.out(`Reading ${options.verification}`);
+  }
+
+  const verification = await acquireVerification(
+    options.verification,
+    reportDigest,
+    comparison.previousDigest,
+  );
+
+  if (verification.warning !== null) {
+    io.err(verification.warning);
+  }
+
+  const outcomes = evaluateOutcomes({
+    current: Object.entries(report.vulnerabilities).map(
+      ([key, vulnerability]) => ({
+        key,
+        name: vulnerability.name,
+      }),
+    ),
+    comparison: comparison.evidence,
+    verification: verification.evidence,
+    exceptions: exceptions.evidence,
+  });
+
   const payload = buildPayload(report, sources, {
     observedAt: observedAt ?? {
       unknown: "the report was read from a file, so this tool observed nothing",
@@ -303,6 +366,9 @@ export const run = async (argv: string[], io: CliIo): Promise<number> => {
     context,
     lifecycle: lifecycle.evidence,
     exceptions: exceptions.evidence,
+    verification: verification.evidence,
+    comparison: comparison.evidence,
+    outcomes,
   });
 
   if (options.debug) {

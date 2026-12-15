@@ -1,0 +1,403 @@
+{
+  "note": "Reference scenarios derived from the fix-npm-vulnerabilities guidance. Digests name the committed audit fixtures and are examples, not bindings to a live project. The visualizer never calls these scenarios or adds a runtime dependency on the skill.",
+  "scenarios": [
+    {
+      "id": "direct-upgrade",
+      "title": "Direct upgrade to the expected version",
+      "description": "One direct package moved to the expected version; the repeated audit no longer reports it, tests pass, and the diff is targeted.",
+      "artifact": {
+        "schemaVersion": 1,
+        "kind": "verification-evidence",
+        "producer": {
+          "name": "remediation-verifier",
+          "version": "1.0.0"
+        },
+        "createdAt": "2026-12-15T01:10:00Z",
+        "subject": {
+          "kind": "report",
+          "digest": "sha256:400265b9324300e614aea290fd8ebe66061c93015acab1fb56338fab5e0e6793"
+        },
+        "data": {
+          "checks": {
+            "resolvedTree": {
+              "state": "expected-version-only",
+              "evidence": "npm ls showed only the expected version for the upgraded package.",
+              "source": "npm ls",
+              "observedAt": "2026-12-15T01:00:00Z"
+            },
+            "auditStatus": {
+              "state": "no-longer-reported",
+              "evidence": "npm audit --json at the same production scope and high threshold no longer listed the finding.",
+              "source": "npm audit --json",
+              "observedAt": "2026-12-15T01:02:00Z"
+            },
+            "tests": {
+              "state": "pass",
+              "evidence": "The test command completed with exit code 0.",
+              "source": "npm test",
+              "observedAt": "2026-12-15T01:03:00Z"
+            },
+            "diffScope": {
+              "state": "targeted",
+              "evidence": "The lockfile diff names only the upgraded package and its expected dependency.",
+              "source": "git diff -- package-lock.json",
+              "observedAt": "2026-12-15T01:04:00Z"
+            },
+            "operatorAttribution": {
+              "state": "absent",
+              "evidence": {
+                "unknown": "the operator supplied no attribution"
+              },
+              "source": {
+                "unknown": "the operator supplied no attribution"
+              },
+              "observedAt": {
+                "unknown": "the operator supplied no attribution"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "transitive-change",
+      "title": "Transitive change with mixed resolved versions",
+      "description": "A transitive package remains at more than one resolved version; the repeated audit still reports the finding.",
+      "artifact": {
+        "schemaVersion": 1,
+        "kind": "verification-evidence",
+        "producer": {
+          "name": "remediation-verifier",
+          "version": "1.0.0"
+        },
+        "createdAt": "2026-12-15T01:10:00Z",
+        "subject": {
+          "kind": "report",
+          "digest": "sha256:400265b9324300e614aea290fd8ebe66061c93015acab1fb56338fab5e0e6793"
+        },
+        "data": {
+          "checks": {
+            "resolvedTree": {
+              "state": "mixed-versions",
+              "evidence": "npm ls showed the patched version under one parent and the old version under another.",
+              "source": "npm ls",
+              "observedAt": "2026-12-15T01:00:00Z"
+            },
+            "auditStatus": {
+              "state": "still-reported",
+              "evidence": "npm audit --json still listed the finding.",
+              "source": "npm audit --json",
+              "observedAt": "2026-12-15T01:02:00Z"
+            },
+            "tests": {
+              "state": "pass",
+              "evidence": "The test command completed with exit code 0.",
+              "source": "npm test",
+              "observedAt": "2026-12-15T01:03:00Z"
+            },
+            "diffScope": {
+              "state": "targeted",
+              "evidence": "The lockfile diff names only the changed package tree.",
+              "source": "git diff -- package-lock.json",
+              "observedAt": "2026-12-15T01:04:00Z"
+            },
+            "operatorAttribution": {
+              "state": "absent",
+              "evidence": {
+                "unknown": "the operator supplied no attribution"
+              },
+              "source": {
+                "unknown": "the operator supplied no attribution"
+              },
+              "observedAt": {
+                "unknown": "the operator supplied no attribution"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "no-patch",
+      "title": "No patch reported by npm",
+      "description": "npm names no patched version, so no upgrade was attempted. Verification still records each observed check separately.",
+      "artifact": {
+        "schemaVersion": 1,
+        "kind": "verification-evidence",
+        "producer": {
+          "name": "remediation-verifier",
+          "version": "1.0.0"
+        },
+        "createdAt": "2026-12-15T01:10:00Z",
+        "subject": {
+          "kind": "report",
+          "digest": "sha256:400265b9324300e614aea290fd8ebe66061c93015acab1fb56338fab5e0e6793"
+        },
+        "data": {
+          "checks": {
+            "resolvedTree": {
+              "state": "mixed-versions",
+              "evidence": "The vulnerable version is still resolved.",
+              "source": "npm ls",
+              "observedAt": "2026-12-15T01:00:00Z"
+            },
+            "auditStatus": {
+              "state": "still-reported",
+              "evidence": "npm audit --json still listed the finding and named no fix target.",
+              "source": "npm audit --json",
+              "observedAt": "2026-12-15T01:02:00Z"
+            },
+            "tests": {
+              "state": "pass",
+              "evidence": "The existing test suite passed before any change.",
+              "source": "npm test",
+              "observedAt": "2026-12-15T01:03:00Z"
+            },
+            "diffScope": {
+              "state": "targeted",
+              "evidence": "No dependency change was made.",
+              "source": "git diff -- package-lock.json",
+              "observedAt": "2026-12-15T01:04:00Z"
+            },
+            "operatorAttribution": {
+              "state": "absent",
+              "evidence": {
+                "unknown": "the operator supplied no attribution"
+              },
+              "source": {
+                "unknown": "the operator supplied no attribution"
+              },
+              "observedAt": {
+                "unknown": "the operator supplied no attribution"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "rollback",
+      "title": "Rollback after a failed upgrade",
+      "description": "The upgrade changed the tree and failed tests, so the operator reverted it. The resolved tree is back at the pre-remediation version.",
+      "artifact": {
+        "schemaVersion": 1,
+        "kind": "verification-evidence",
+        "producer": {
+          "name": "remediation-verifier",
+          "version": "1.0.0"
+        },
+        "createdAt": "2026-12-15T01:10:00Z",
+        "subject": {
+          "kind": "comparison",
+          "reportDigest": "sha256:400265b9324300e614aea290fd8ebe66061c93015acab1fb56338fab5e0e6793",
+          "previousReportDigest": "sha256:9dc2ab8c0ceefdf3fa2a5c593abc2dc4d40d1b8d018192d329883a669bbb3bea"
+        },
+        "data": {
+          "checks": {
+            "resolvedTree": {
+              "state": "rolled-back",
+              "evidence": "The vulnerable package is back at its pre-remediation version after the revert.",
+              "source": "npm ls and git diff",
+              "observedAt": "2026-12-15T01:00:00Z"
+            },
+            "auditStatus": {
+              "state": "still-reported",
+              "evidence": "npm audit --json lists the finding again after the revert.",
+              "source": "npm audit --json",
+              "observedAt": "2026-12-15T01:02:00Z"
+            },
+            "tests": {
+              "state": "fail",
+              "evidence": "The suite failed with the upgraded transitive dependency.",
+              "source": "npm test",
+              "observedAt": "2026-12-15T01:03:00Z"
+            },
+            "diffScope": {
+              "state": "targeted",
+              "evidence": "The revert touched only the upgrade change.",
+              "source": "git diff",
+              "observedAt": "2026-12-15T01:04:00Z"
+            },
+            "operatorAttribution": {
+              "state": "supplied",
+              "evidence": {
+                "origin": "asserted",
+                "value": "The transitive upgrade failed the suite because of an API incompatibility, so the change was rolled back."
+              },
+              "source": "release operator",
+              "observedAt": "2026-12-15T01:05:00Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "exception-documented",
+      "title": "Finding covered by an exception",
+      "description": "A finding still reported by npm is covered by an in-force exception record; the outcome stays EXCEPTION_DOCUMENTED rather than no longer reported.",
+      "artifact": {
+        "schemaVersion": 1,
+        "kind": "verification-evidence",
+        "producer": {
+          "name": "remediation-verifier",
+          "version": "1.0.0"
+        },
+        "createdAt": "2026-12-15T01:10:00Z",
+        "subject": {
+          "kind": "report",
+          "digest": "sha256:400265b9324300e614aea290fd8ebe66061c93015acab1fb56338fab5e0e6793"
+        },
+        "data": {
+          "checks": {
+            "resolvedTree": {
+              "state": "mixed-versions",
+              "evidence": "The vulnerable version remains resolved while the exception is in force.",
+              "source": "npm ls",
+              "observedAt": "2026-12-15T01:00:00Z"
+            },
+            "auditStatus": {
+              "state": "still-reported",
+              "evidence": "npm audit --json still listed the finding.",
+              "source": "npm audit --json",
+              "observedAt": "2026-12-15T01:02:00Z"
+            },
+            "tests": {
+              "state": "pass",
+              "evidence": "The test command completed with exit code 0.",
+              "source": "npm test",
+              "observedAt": "2026-12-15T01:03:00Z"
+            },
+            "diffScope": {
+              "state": "targeted",
+              "evidence": "No dependency change was attempted.",
+              "source": "git diff -- package-lock.json",
+              "observedAt": "2026-12-15T01:04:00Z"
+            },
+            "operatorAttribution": {
+              "state": "absent",
+              "evidence": {
+                "unknown": "the operator supplied no attribution"
+              },
+              "source": {
+                "unknown": "the operator supplied no attribution"
+              },
+              "observedAt": {
+                "unknown": "the operator supplied no attribution"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "test-failure",
+      "title": "Upgrade present but tests fail",
+      "description": "The resolved tree has the expected version and the repeated audit no longer reports it, but tests fail. The test check remains separate and is not proof of compatibility.",
+      "artifact": {
+        "schemaVersion": 1,
+        "kind": "verification-evidence",
+        "producer": {
+          "name": "remediation-verifier",
+          "version": "1.0.0"
+        },
+        "createdAt": "2026-12-15T01:10:00Z",
+        "subject": {
+          "kind": "report",
+          "digest": "sha256:400265b9324300e614aea290fd8ebe66061c93015acab1fb56338fab5e0e6793"
+        },
+        "data": {
+          "checks": {
+            "resolvedTree": {
+              "state": "expected-version-only",
+              "evidence": "npm ls showed only the expected version for the upgraded package.",
+              "source": "npm ls",
+              "observedAt": "2026-12-15T01:00:00Z"
+            },
+            "auditStatus": {
+              "state": "no-longer-reported",
+              "evidence": "npm audit --json no longer listed the finding.",
+              "source": "npm audit --json",
+              "observedAt": "2026-12-15T01:02:00Z"
+            },
+            "tests": {
+              "state": "fail",
+              "evidence": "The test command exited non-zero after the upgrade.",
+              "source": "npm test",
+              "observedAt": "2026-12-15T01:03:00Z"
+            },
+            "diffScope": {
+              "state": "targeted",
+              "evidence": "The lockfile diff names only the upgraded package.",
+              "source": "git diff -- package-lock.json",
+              "observedAt": "2026-12-15T01:04:00Z"
+            },
+            "operatorAttribution": {
+              "state": "supplied",
+              "evidence": {
+                "origin": "asserted",
+                "value": "The failure reproduces on this branch and is attributed to the upgraded package."
+              },
+              "source": "release operator",
+              "observedAt": "2026-12-15T01:05:00Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "operator-attribution",
+      "title": "Operator attribution with unrelated changes",
+      "description": "The checks are complete, but the diff also contains changes the operator attributes to a separate task; the operator note is asserted, not observed.",
+      "artifact": {
+        "schemaVersion": 1,
+        "kind": "verification-evidence",
+        "producer": {
+          "name": "remediation-verifier",
+          "version": "1.0.0"
+        },
+        "createdAt": "2026-12-15T01:10:00Z",
+        "subject": {
+          "kind": "report",
+          "digest": "sha256:400265b9324300e614aea290fd8ebe66061c93015acab1fb56338fab5e0e6793"
+        },
+        "data": {
+          "checks": {
+            "resolvedTree": {
+              "state": "expected-version-only",
+              "evidence": "npm ls showed only the expected version for the upgraded package.",
+              "source": "npm ls",
+              "observedAt": "2026-12-15T01:00:00Z"
+            },
+            "auditStatus": {
+              "state": "no-longer-reported",
+              "evidence": "npm audit --json no longer listed the finding.",
+              "source": "npm audit --json",
+              "observedAt": "2026-12-15T01:02:00Z"
+            },
+            "tests": {
+              "state": "pass",
+              "evidence": "The test command completed with exit code 0.",
+              "source": "npm test",
+              "observedAt": "2026-12-15T01:03:00Z"
+            },
+            "diffScope": {
+              "state": "unrelated-changes",
+              "evidence": "The lockfile diff also names an unrelated package changed on this branch.",
+              "source": "git diff -- package-lock.json",
+              "observedAt": "2026-12-15T01:04:00Z"
+            },
+            "operatorAttribution": {
+              "state": "supplied",
+              "evidence": {
+                "origin": "asserted",
+                "value": "The unrelated package change was already on the branch before the upgrade."
+              },
+              "source": "release operator",
+              "observedAt": "2026-12-15T01:05:00Z"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

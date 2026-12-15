@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 10,
+  "schemaVersion": 11,
   "sources": [
     {
       "kind": "audit-report",
@@ -142,5 +142,8 @@
     }
   },
   "lifecycle": null,
-  "exceptions": null
+  "exceptions": null,
+  "verification": null,
+  "comparison": null,
+  "outcomes": []
 }

@@ -256,8 +256,11 @@ export const readJsonFile = async (
     : parsed;
 };
 
-export const readReport = async (filePath: string): Promise<ReadResult> => {
-  const file = await readJsonFile(filePath);
+export const readReport = async (
+  filePath: string,
+  options: ReadJsonOptions = {},
+): Promise<ReadResult> => {
+  const file = await readJsonFile(filePath, options);
 
   if (!file.ok) {
     return file;
