@@ -8,8 +8,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [v1.0.0-beta.1] - 2026-12-15
 
-The first beta, and the first release since the published `1.0.0-alpha.7` to
-carry the full evidence model. Optional companion artifacts let a pipeline state
+The first beta. It is the first version on npm since `1.0.0-alpha.7`, and it
+carries the complete evidence model. Optional companion artifacts let a pipeline state
 what an audit covered, which packages are deprecated, which findings are
 accepted, what a remediation attempt observed, and which installed package
 instances a candidate change could affect. Every artifact is optional, bound to
@@ -51,8 +51,8 @@ from version 7 to version 12. This entry summarizes the changes since
   name affected parents and compatibility unknowns. No override is recommended,
   executed, or exported.
 - Deterministic scale fixtures for empty, single-finding, many-advisory,
-  large-report, deeply nested, duplicate-version, and large-tree inputs, with
-  measured performance baselines and regression budgets.
+  large-report, deeply nested, duplicate-version, and large-tree inputs,
+  exercised through decode, payload building, indexing, and alignment.
 - Documentation for every companion option in the README, the how-to guide, the
   compatibility table, and one producer guide per artifact.
 - Singular accessible names for severity filters when a filter leaves one
@@ -83,8 +83,8 @@ from version 7 to version 12. This entry summarizes the changes since
   viewer has exercised the interface.
 - The visual review of graph node size, ring radius, label placement, and panel
   density is deferred. Labels around one dense hub can still overlap.
-- Node.js 26.13.1 is the only supported runtime. Other versions are untested,
-  and the engine pin refuses to produce an unverified install tree.
+- Node.js 26.13.1 is the only supported runtime. Other versions are untested.
+  The repository pins that version.
 - Companion artifacts are read only when passed by explicit path. No artifact is
   discovered by name, no registry is contacted, and no upgrade or test command
   is run by this tool.

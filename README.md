@@ -305,8 +305,8 @@ This is a personal project shared publicly. It is maintained on a best-effort
 basis, with no response or fix timeline.
 
 This beta supports Node.js 26.13.1 and npm 11.20.0. Other Node versions are
-untested, and the engine pin stops an install from producing a tree that was
-never verified. Report a bug or request a feature through the issue tracker.
+untested. The repository pins those versions. Report a bug or request a feature
+through the issue tracker.
 
 ## Issues and Requests
 
