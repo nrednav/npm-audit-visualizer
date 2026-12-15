@@ -114,21 +114,24 @@ package deprecation statements, read
 documented accepted risks beside the report, read
 [Writing an exception register](docs/exceptions.md). To record post-remediation
 checks and compare two reports, read
-[Writing a verification artifact](docs/verification.md).
+[Writing a verification artifact](docs/verification.md). To place a supplied
+resolved tree beside the audit without calling it complete or compatible, read
+[Writing a resolved-tree artifact](docs/resolved-tree.md).
 
 ## Documentation
 
-| Document                                                          | Use it when                                                             |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| [How to read an npm audit report](docs/how-to-read-a-report.md)   | you have a report and want to read, filter, and act on it               |
-| [Vocabulary](docs/vocabulary.md)                                  | you need the exact sense of a word used in the interface                |
-| [CLI and payload reference](docs/cli-reference.md)                | you need an option default, an exit code, a route, or a field type      |
-| [Compatibility rules](docs/compatibility.md)                      | you need to know what this tool accepts, what it refuses, and why       |
-| [Writing an audit context](docs/audit-context.md)                 | you want your pipeline to state what an audit covered and when          |
-| [Writing a package lifecycle artifact](docs/package-lifecycle.md) | you want your pipeline to state package deprecation beside the report   |
-| [Writing an exception register](docs/exceptions.md)               | you want your pipeline to carry accepted risks, expiry, and review      |
-| [Writing a verification artifact](docs/verification.md)           | you want your pipeline to record post-remediation checks and comparison |
-| [Changelog](CHANGELOG.md)                                         | you want to know what changed between versions                          |
+| Document                                                          | Use it when                                                               |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [How to read an npm audit report](docs/how-to-read-a-report.md)   | you have a report and want to read, filter, and act on it                 |
+| [Vocabulary](docs/vocabulary.md)                                  | you need the exact sense of a word used in the interface                  |
+| [CLI and payload reference](docs/cli-reference.md)                | you need an option default, an exit code, a route, or a field type        |
+| [Compatibility rules](docs/compatibility.md)                      | you need to know what this tool accepts, what it refuses, and why         |
+| [Writing an audit context](docs/audit-context.md)                 | you want your pipeline to state what an audit covered and when            |
+| [Writing a package lifecycle artifact](docs/package-lifecycle.md) | you want your pipeline to state package deprecation beside the report     |
+| [Writing an exception register](docs/exceptions.md)               | you want your pipeline to carry accepted risks, expiry, and review        |
+| [Writing a verification artifact](docs/verification.md)           | you want your pipeline to record post-remediation checks and comparison   |
+| [Writing a resolved-tree artifact](docs/resolved-tree.md)         | you want your pipeline to supply installed instances and candidate impact |
+| [Changelog](CHANGELOG.md)                                         | you want to know what changed between versions                            |
 
 ## About
 

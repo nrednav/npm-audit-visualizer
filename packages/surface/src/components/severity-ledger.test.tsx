@@ -41,6 +41,29 @@ describe("SeverityLedger", () => {
     ).toBeVisible();
   });
 
+  it("uses the singular when a level has one finding", () => {
+    const one = {
+      ...(payload.findings[0] as (typeof payload.findings)[number]),
+      id: "one-low",
+      severity: "low" as const,
+    };
+
+    render(
+      <SeverityLedger
+        findings={[one]}
+        selected={null}
+        onSelect={() => undefined}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: /low: 1 finding\./i }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: /low: 1 findings/i }),
+    ).toBeNull();
+  });
+
   it("keeps the report's numbers when a filter is on, so a filter never rewrites the audit", () => {
     const { unmount } = render(
       <SeverityLedger

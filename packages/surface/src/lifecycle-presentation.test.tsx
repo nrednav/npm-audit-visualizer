@@ -505,7 +505,7 @@ describe("lifecycle axis in the explorer", () => {
     render(<App />);
 
     const moderateBefore = screen.getByRole("button", {
-      name: /^Moderate: 1 findings\./,
+      name: /^Moderate: 1 finding\./,
     });
     expect(moderateBefore).toBeVisible();
 
@@ -519,10 +519,10 @@ describe("lifecycle axis in the explorer", () => {
       ),
     ).toBeVisible();
     expect(
-      screen.getByRole("button", { name: /^Critical: 1 findings\./ }),
+      screen.getByRole("button", { name: /^Critical: 1 finding\./ }),
     ).toBeVisible();
     expect(
-      screen.getByRole("button", { name: /^Moderate: 1 findings\./ }),
+      screen.getByRole("button", { name: /^Moderate: 1 finding\./ }),
     ).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: /^Not deprecated/i }));
@@ -551,10 +551,10 @@ describe("unavailable lifecycle beside the audit", () => {
       screen.getByRole("heading", { name: /4 findings reported\./ }),
     ).toBeVisible();
     expect(
-      screen.getByRole("button", { name: /^Critical: 1 findings\./ }),
+      screen.getByRole("button", { name: /^Critical: 1 finding\./ }),
     ).toBeVisible();
     expect(
-      screen.getByRole("button", { name: /^Moderate: 1 findings\./ }),
+      screen.getByRole("button", { name: /^Moderate: 1 finding\./ }),
     ).toBeVisible();
     expect(
       screen.getByText(

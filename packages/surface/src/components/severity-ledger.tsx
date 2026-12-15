@@ -61,9 +61,9 @@ const SeverityLedger = (props: SeverityLedgerProps) => {
               <button
                 type="button"
                 aria-pressed={isSelected}
-                aria-label={`${meta.label}: ${value} findings. ${
-                  isSelected ? "Clear this filter" : "Filter the explorer"
-                }`}
+                aria-label={`${meta.label}: ${value} ${
+                  value === 1 ? "finding" : "findings"
+                }. ${isSelected ? "Clear this filter" : "Filter the explorer"}`}
                 onClick={() => onSelect(isSelected ? null : severity)}
                 className={[
                   "group flex h-full w-full flex-col rounded-xl border bg-surface p-5 text-left transition-colors duration-150",

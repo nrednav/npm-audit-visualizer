@@ -118,6 +118,52 @@ as semver-major, and the number of install locations. The full lists stay behind
 step 2, so the summary never becomes the evidence. The location count counts
 distinct locations, so one npm repeated is counted once.
 
+## Add companion artifacts
+
+The page reads one audit report at a time. Companion artifacts are optional and
+explicit. Nothing is discovered by file name or by sitting next to the report.
+Use an option to name each artifact you supply:
+
+| Option                  | Adds                                                        | Producer guide                                 |
+| ----------------------- | ----------------------------------------------------------- | ---------------------------------------------- |
+| `--context <path>`      | What the audit covered, the audit time, and the environment | [Audit context](audit-context.md)              |
+| `--lifecycle <path>`    | Package deprecation statements                              | [Package lifecycle](package-lifecycle.md)      |
+| `--exceptions <path>`   | Accepted-risk records and their review states               | [Exception register](exceptions.md)            |
+| `--previous <path>`     | A before-and-after comparison with an earlier report        | [Verification and comparison](verification.md) |
+| `--verification <path>` | Checks observed after a remediation attempt                 | [Verification and comparison](verification.md) |
+| `--tree <path>`         | Installed package instances and candidate override scopes   | [Resolved tree](resolved-tree.md)              |
+
+Companion artifacts use an explicit subject link: context, lifecycle,
+exception, verification, and tree artifacts state the report digest they
+describe, while `--previous` names an earlier report that is compared with the
+current one by finding identity. A context that names a different report is
+refused before the page is served. A missing, unreadable, malformed,
+unsupported, or mismatched optional artifact becomes a named unavailable state
+on the page, and the audit still renders. The page does not combine artifacts
+from different reports silently.
+
+Unknown is not false, and missing is not empty. An artifact that was not supplied
+is not a claim that the project has no exceptions, no verification, or no
+installed tree. A finding that is no longer reported is not fixed. A passing
+test check is not proof that the project is safe. See
+[the compatibility rules](compatibility.md) and
+[the vocabulary](vocabulary.md) for the exact meaning of each state.
+
+A typical workflow adds only the artifacts the evidence supports: save the
+report with `npm audit --json > audit.json`, supply a context when the pipeline
+knows what was audited, supply lifecycle or exception records when they exist,
+then compare a later report and add verification or resolved-tree evidence when
+another tool produced it.
+
+```shell
+npm audit --json > audit.json
+npm-audit-visualizer --file audit.json --context audit-context.json --tree resolved-tree.json
+```
+
+The command above is an example, not a requirement: leave out any option whose
+artifact you do not have, and the page names that absence on the matching panel
+rather than inventing a state.
+
 ## Stop the server
 
 To stop the server and release the port, press `Ctrl-C`. The process exits
