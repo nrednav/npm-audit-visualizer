@@ -10,6 +10,9 @@ build/
 # Packed artifacts
 *.tgz
 
+# Package README copied from the repository root at pack time
+packages/host/README.md
+
 # Misc
 .DS_Store
 *.pem

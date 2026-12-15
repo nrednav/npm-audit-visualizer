@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -154,6 +154,22 @@ describe("the published package", () => {
     // A tarball with no LICENSE carries the terms nowhere a recipient reads
     // them. npm only ships a root-level license file from the package root.
     expect(files).toContain("LICENSE");
+  });
+
+  it("carries the repository README", async () => {
+    const entry = packInto(workspace);
+    const files = entry.files.map((file) => file.path);
+
+    expect(files).toContain("README.md");
+
+    const packed = execFileSync(
+      "tar",
+      ["-xOf", path.join(workspace, entry.filename), "package/README.md"],
+      { encoding: "utf8" },
+    );
+    const repository = await readFile(path.join(repoRoot, "README.md"), "utf8");
+
+    expect(packed).toBe(repository);
   });
 
   it("carries nothing that only the repository needs", async () => {

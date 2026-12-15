@@ -1,6 +1,6 @@
 {
   "name": "npm-audit-visualizer-workspace",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "private": true,
   "description": "Workspace for npm-audit-visualizer",
   "type": "module",
